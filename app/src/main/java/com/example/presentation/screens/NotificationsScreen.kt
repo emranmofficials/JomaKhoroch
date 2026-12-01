@@ -1,7 +1,9 @@
 package com.example.presentation.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PieChart
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -105,10 +109,16 @@ private data class DailyTimePreset(
     val labelEn: String
 )
 
-private val DAILY_TIME_PRESETS = listOf(
+private val MORNING_TIME_PRESETS = listOf(
+    DailyTimePreset(8, 0, "সকাল ৮:০০", "8:00 AM"),
     DailyTimePreset(9, 0, "সকাল ৯:০০", "9:00 AM"),
-    DailyTimePreset(14, 0, "দুপুর ২:০০", "2:00 PM"),
+    DailyTimePreset(10, 0, "সকাল ১০:০০", "10:00 AM"),
+    DailyTimePreset(12, 0, "দুপুর ১২:০০", "12:00 PM")
+)
+
+private val EVENING_TIME_PRESETS = listOf(
     DailyTimePreset(19, 0, "সন্ধ্যা ৭:০০", "7:00 PM"),
+    DailyTimePreset(20, 0, "রাত ৮:০০", "8:00 PM"),
     DailyTimePreset(21, 0, "রাত ৯:০০", "9:00 PM"),
     DailyTimePreset(22, 0, "রাত ১০:০০", "10:00 PM")
 )
@@ -255,10 +265,7 @@ fun NotificationsScreen(
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     } else {
-                                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                        }
-                                        runCatching { context.startActivity(intent) }
+                                        runCatching { context.startActivity(buildAppNotificationSettingsIntent(context)) }
                                     }
                                 },
                                 shape = RoundedCornerShape(50),
@@ -447,6 +454,8 @@ fun NotificationSettingsScreen(
     onToggleLoanDueAlerts: (Boolean) -> Unit,
     onToggleUpdateAlerts: (Boolean) -> Unit,
     onSetDailyReminder: (Boolean, Int?, Int?) -> Unit,
+    onSetMorningReminder: (Boolean, Int?, Int?) -> Unit,
+    onSetEveningReminder: (Boolean, Int?, Int?) -> Unit,
     onSendTestNotification: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -571,10 +580,7 @@ fun NotificationSettingsScreen(
                                 }
                                 OutlinedButton(
                                     onClick = {
-                                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                        }
-                                        runCatching { context.startActivity(intent) }
+                                        runCatching { context.startActivity(buildAppNotificationSettingsIntent(context)) }
                                     },
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
@@ -696,13 +702,13 @@ fun NotificationSettingsScreen(
                                 iconTint = WarmGold,
                                 iconBg = finance.goldContainer,
                                 title = if (isBn) "দৈনিক হিসাব রিমাইন্ডার" else "Daily Accounting Reminder",
-                                subtitle = if (isBn) "প্রতিদিন নির্দিষ্ট সময়ে আজকের হিসাব লেখার স্মরণিকা" else "Daily check-in prompt to log today's entries",
+                                subtitle = if (isBn) "প্রতিদিন সকাল ৯:০০ ও রাত ৯:০০ টায় লেনদেন যুক্ত করার স্মরণিকা" else "Morning (9 AM) & Night (9 PM) check-in prompts for pending entries",
                                 checked = prefs.dailyReminderEnabled && prefs.notificationsEnabled,
                                 enabled = prefs.notificationsEnabled,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
                                         requestPermissionIfNeeded {
-                                            onSetDailyReminder(true, prefs.dailyReminderHour, prefs.dailyReminderMinute)
+                                            onSetDailyReminder(true, null, null)
                                         }
                                     } else {
                                         onSetDailyReminder(false, null, null)
@@ -715,33 +721,60 @@ fun NotificationSettingsScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Text(
-                                        text = if (isBn) "রিমাইন্ডারের সময় নির্বাচন করুন:" else "Select reminder time:",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        items(DAILY_TIME_PRESETS) { preset ->
-                                            val selected = prefs.dailyReminderHour == preset.hour &&
-                                                prefs.dailyReminderMinute == preset.minute
-                                            FilterChip(
-                                                selected = selected,
-                                                onClick = {
-                                                    onSetDailyReminder(true, preset.hour, preset.minute)
-                                                },
-                                                label = {
-                                                    Text(if (isBn) preset.labelBn else preset.labelEn)
-                                                },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                    selectedLabelColor = MaterialTheme.colorScheme.primary
-                                                )
-                                            )
+                                    DailyReminderSlotCard(
+                                        icon = Icons.Filled.WbSunny,
+                                        iconTint = WarmGold,
+                                        iconBg = finance.goldContainer,
+                                        title = if (isBn) "সকালের স্মরণিকা" else "Morning Check-in",
+                                        subtitle = if (isBn) "আগের দিন বা সকালের কোনো হিসাব বাকি থাকলে মনে করিয়ে দেবে" else "Reminds if any entry from yesterday or morning is pending",
+                                        checked = prefs.dailyMorningReminderEnabled,
+                                        selectedHour = prefs.dailyMorningReminderHour,
+                                        selectedMinute = prefs.dailyMorningReminderMinute,
+                                        presets = MORNING_TIME_PRESETS,
+                                        isBn = isBn,
+                                        toggleTag = "toggle_morning_daily_reminder",
+                                        onToggle = { enabled ->
+                                            if (enabled) {
+                                                requestPermissionIfNeeded {
+                                                    onSetMorningReminder(true, prefs.dailyMorningReminderHour, prefs.dailyMorningReminderMinute)
+                                                }
+                                            } else {
+                                                onSetMorningReminder(false, null, null)
+                                            }
+                                        },
+                                        onSelectPreset = { h, m ->
+                                            onSetMorningReminder(true, h, m)
                                         }
-                                    }
+                                    )
+
+                                    DailyReminderSlotCard(
+                                        icon = Icons.Filled.NightsStay,
+                                        iconTint = MaterialTheme.colorScheme.primary,
+                                        iconBg = MaterialTheme.colorScheme.primaryContainer,
+                                        title = if (isBn) "রাতের স্মরণিকা" else "Evening Check-in",
+                                        subtitle = if (isBn) "সারাদিনের কোনো লেনদেন বা বাকি যুক্ত করতে বাকি আছে কি না জানাবে" else "Reminds before bed if any transaction or due is still unlogged",
+                                        checked = prefs.dailyEveningReminderEnabled,
+                                        selectedHour = prefs.dailyReminderHour,
+                                        selectedMinute = prefs.dailyReminderMinute,
+                                        presets = EVENING_TIME_PRESETS,
+                                        isBn = isBn,
+                                        toggleTag = "toggle_evening_daily_reminder",
+                                        onToggle = { enabled ->
+                                            if (enabled) {
+                                                requestPermissionIfNeeded {
+                                                    onSetEveningReminder(true, prefs.dailyReminderHour, prefs.dailyReminderMinute)
+                                                }
+                                            } else {
+                                                onSetEveningReminder(false, null, null)
+                                            }
+                                        },
+                                        onSelectPreset = { h, m ->
+                                            onSetEveningReminder(true, h, m)
+                                        }
+                                    )
                                 }
                             }
 
@@ -778,6 +811,103 @@ fun NotificationSettingsScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DailyReminderSlotCard(
+    icon: ImageVector,
+    iconTint: Color,
+    iconBg: Color,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    selectedHour: Int,
+    selectedMinute: Int,
+    presets: List<DailyTimePreset>,
+    isBn: Boolean,
+    toggleTag: String,
+    onToggle: (Boolean) -> Unit,
+    onSelectPreset: (Int, Int) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(if (checked) iconBg else MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (checked) iconTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = ForestGreen
+                    ),
+                    modifier = Modifier.testTag(toggleTag)
+                )
+            }
+
+            AnimatedVisibility(visible = checked) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(presets) { preset ->
+                        val selected = selectedHour == preset.hour && selectedMinute == preset.minute
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectPreset(preset.hour, preset.minute) },
+                            label = {
+                                Text(if (isBn) preset.labelBn else preset.labelEn)
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
                     }
                 }
             }
@@ -984,3 +1114,16 @@ private fun NotificationAlertCard(
         }
     }
 }
+
+private fun buildAppNotificationSettingsIntent(context: Context): Intent {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+        }
+    }
+}
+

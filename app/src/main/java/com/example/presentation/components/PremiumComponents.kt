@@ -85,7 +85,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -98,6 +100,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -115,6 +118,7 @@ import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.LedgerTransactionEntity
 import com.example.data.local.entity.ShopEntity
 import com.example.domain.accounting.LedgerTransactionType
+import com.example.ui.theme.BrandCalligraphyFont
 import com.example.ui.theme.CanopyUrgentBadge
 import com.example.ui.theme.DarkGreen
 import com.example.ui.theme.DeepEmerald
@@ -123,6 +127,137 @@ import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.PlusJakartaSansFont
 import com.example.ui.theme.SoftGold
 import com.example.ui.theme.WarmGold
+
+enum class BrandWordmarkSize {
+    Compact,
+    Header,
+    Medium,
+    Hero
+}
+
+/**
+ * Signature Bengali calligraphic brand wordmark ("জমাখরচ") rendered with the
+ * bundled Galada display font, luminous emerald/gold gradient brush, subtle depth
+ * shadow, and optional golden calligraphy underline flourish.
+ */
+@Composable
+fun JomaKhorochWordmark(
+    modifier: Modifier = Modifier,
+    size: BrandWordmarkSize = BrandWordmarkSize.Header,
+    onDarkSurface: Boolean = true,
+    showFlourish: Boolean = false
+) {
+    val finance = LocalFinanceColors.current
+    val fontSize = when (size) {
+        BrandWordmarkSize.Compact -> 22.sp
+        BrandWordmarkSize.Header -> 25.sp
+        BrandWordmarkSize.Medium -> 31.sp
+        BrandWordmarkSize.Hero -> 40.sp
+    }
+    val lineHeight = when (size) {
+        BrandWordmarkSize.Compact -> 30.sp
+        BrandWordmarkSize.Header -> 33.sp
+        BrandWordmarkSize.Medium -> 42.sp
+        BrandWordmarkSize.Hero -> 54.sp
+    }
+
+    val useGoldInk = onDarkSurface || finance.isDark
+    val textBrush = remember(useGoldInk) {
+        if (useGoldInk) {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFFFFF6DC),
+                    SoftGold,
+                    WarmGold
+                )
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    DarkGreen,
+                    DeepEmerald,
+                    Color(0xFF1F7A53)
+                )
+            )
+        }
+    }
+
+    val shadow = remember(useGoldInk) {
+        Shadow(
+            color = if (useGoldInk) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.10f),
+            offset = Offset(0f, 2f),
+            blurRadius = if (useGoldInk) 4f else 2f
+        )
+    }
+
+    val flourishWidth = when (size) {
+        BrandWordmarkSize.Compact -> 64.dp
+        BrandWordmarkSize.Header -> 76.dp
+        BrandWordmarkSize.Medium -> 104.dp
+        BrandWordmarkSize.Hero -> 132.dp
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = if (showFlourish) Alignment.CenterHorizontally else Alignment.Start
+    ) {
+        Text(
+            text = "জমাখরচ",
+            style = TextStyle(
+                fontFamily = BrandCalligraphyFont,
+                fontWeight = FontWeight.Normal,
+                fontSize = fontSize,
+                lineHeight = lineHeight,
+                letterSpacing = 0.2.sp,
+                brush = textBrush,
+                shadow = shadow
+            ),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip
+        )
+        if (showFlourish) {
+            Canvas(
+                modifier = Modifier
+                    .width(flourishWidth)
+                    .height(8.dp)
+            ) {
+                val midY = this.size.height * 0.45f
+                val flourishBrush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        if (useGoldInk) SoftGold.copy(alpha = 0.90f) else WarmGold.copy(alpha = 0.95f),
+                        Color.Transparent
+                    )
+                )
+                val curve = Path().apply {
+                    moveTo(0f, midY + 1.5f)
+                    quadraticTo(this@Canvas.size.width * 0.5f, -1.5f, this@Canvas.size.width, midY + 1.5f)
+                }
+                drawPath(
+                    path = curve,
+                    brush = flourishBrush,
+                    style = Stroke(width = 2.2f, cap = StrokeCap.Round)
+                )
+                // Central tiny gold diamond accent
+                val cx = this.size.width * 0.5f
+                val cy = midY + 1.5f
+                val r = 2.6f
+                val diamond = Path().apply {
+                    moveTo(cx, cy - r)
+                    lineTo(cx + r, cy)
+                    lineTo(cx, cy + r)
+                    lineTo(cx - r, cy)
+                    close()
+                }
+                drawPath(
+                    path = diamond,
+                    color = if (useGoldInk) Color(0xFFFFF4D4) else WarmGold
+                )
+            }
+        }
+    }
+}
 
 /**
  * Branded Deep Emerald curved canopy header with Warm Gold bottom accent line,
@@ -256,16 +391,9 @@ fun PremiumHeader(
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "JomaKhoroch",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = PlusJakartaSansFont,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.2).sp
-                            ),
-                            color = SoftGold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        JomaKhorochWordmark(
+                            size = BrandWordmarkSize.Header,
+                            onDarkSurface = true
                         )
                         Text(
                             text = subtitleOverride ?: strings.tagline,

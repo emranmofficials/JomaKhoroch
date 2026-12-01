@@ -117,7 +117,9 @@ import com.example.data.local.entity.ShopEntity
 import com.example.domain.accounting.LedgerTransactionType
 import com.example.presentation.components.AppUpdateDashboardBanner
 import com.example.presentation.components.BookSwitcherPill
+import com.example.presentation.components.BrandWordmarkSize
 import com.example.presentation.components.EmptyState
+import com.example.presentation.components.JomaKhorochWordmark
 import com.example.presentation.components.iconForKey
 import com.example.presentation.state.JomaKhorochUiState
 import com.example.presentation.state.SyncStatus
@@ -838,16 +840,9 @@ private fun DashboardHeroCanopyAndBalance(
                     )
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "JomaKhoroch",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = PlusJakartaSansFont,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.2).sp
-                            ),
-                            color = SoftGold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        JomaKhorochWordmark(
+                            size = BrandWordmarkSize.Header,
+                            onDarkSurface = true
                         )
                         Text(
                             text = strings.tagline,

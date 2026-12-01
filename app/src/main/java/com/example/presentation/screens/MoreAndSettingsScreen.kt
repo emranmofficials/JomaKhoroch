@@ -131,8 +131,10 @@ import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import com.example.presentation.components.BrandWordmarkSize
 import com.example.presentation.components.ConfigureUpdateRepoDialog
 import com.example.presentation.components.EmptyState
+import com.example.presentation.components.JomaKhorochWordmark
 import com.example.presentation.components.FormErrorBanner
 import com.example.presentation.components.FormFieldGroupCard
 import com.example.presentation.components.FormModalSheet
@@ -903,7 +905,7 @@ fun MoreScreen(
                         icon = Icons.Filled.Info,
                         iconTint = iconGreen,
                         title = if (isBn) "অ্যাপের তথ্য" else "App Information",
-                        subtitle = "JomaKhoroch v${appUpdate.currentVersion}",
+                        subtitle = "জমাখরচ v${appUpdate.currentVersion}",
                         onClick = { showAppInfoDialog = true },
                         tag = "settings_app_info_row"
                     )
@@ -1234,9 +1236,10 @@ fun MoreScreen(
                 Image(
                     painter = painterResource(id = R.drawable.jomakhoroch_logo),
                     contentDescription = strings.appName,
-                    contentScale = ContentScale.Fit,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(96.dp)
+                        .size(88.dp)
+                        .clip(RoundedCornerShape(22.dp))
                         .testTag("about_app_brand_logo")
                 )
             },
@@ -1248,12 +1251,27 @@ fun MoreScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "JomaKhoroch v${appUpdate.currentVersion}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        JomaKhorochWordmark(
+                            size = BrandWordmarkSize.Medium,
+                            onDarkSurface = false
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "v${appUpdate.currentVersion}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                     Text(
                         text = strings.tagline,
                         style = MaterialTheme.typography.bodySmall,

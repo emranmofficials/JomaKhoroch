@@ -34,6 +34,7 @@ import com.example.domain.accounting.LoanPrincipalRecord
 import com.example.domain.accounting.ShopBalanceSummary
 import com.example.domain.accounting.ShopOpeningRecord
 import com.example.infrastructure.AppReleaseInfo
+import com.example.infrastructure.AppUpdateBackgroundScheduler
 import com.example.infrastructure.AppUpdateChecker
 import com.example.infrastructure.AttachmentStorage
 import com.example.infrastructure.BackupPreview
@@ -82,7 +83,8 @@ data class AppUpdateUiState(
     val availableRelease: AppReleaseInfo? = null,
     val lastCheckedAtMillis: Long? = null,
     val statusMessage: String? = null,
-    val isUpToDate: Boolean = false
+    val isUpToDate: Boolean = false,
+    val backgroundAutoCheckActive: Boolean = false
 )
 
 enum class NotificationAlertType {
@@ -521,6 +523,13 @@ class JomaKhorochViewModel(
         snackbarMessage
     ) { flags, prefs, unlocked, budgetMonth, snack ->
         val effectiveRepo = prefs.updateRepoOverride.ifBlank { BuildConfig.GITHUB_RELEASE_REPO }.trim()
+        val effectiveLastChecked = listOfNotNull(
+            flags.appUpdate.lastCheckedAtMillis,
+            prefs.lastUpdateCheckAtMillis.takeIf { it > 0L }
+        ).maxOrNull()
+        val autoCheckActive = prefs.notificationsEnabled &&
+            prefs.updateAlertsEnabled &&
+            AppUpdateChecker.normalizeGitHubRepo(effectiveRepo) != null
         CoreMeta(
             seeded = flags.seeded,
             splashCompleted = flags.splashCompleted,
@@ -529,7 +538,11 @@ class JomaKhorochViewModel(
             budgetMonth = budgetMonth,
             snack = snack,
             cloudSync = flags.cloudSync,
-            appUpdate = flags.appUpdate.copy(configuredRepo = effectiveRepo)
+            appUpdate = flags.appUpdate.copy(
+                configuredRepo = effectiveRepo,
+                lastCheckedAtMillis = effectiveLastChecked,
+                backgroundAutoCheckActive = autoCheckActive
+            )
         )
     }
 
@@ -674,6 +687,8 @@ class JomaKhorochViewModel(
 
     fun setLanguage(language: AppLanguage) = viewModelScope.launch {
         prefsRepo.setLanguage(language)
+        val prefs = prefsRepo.preferencesFlow.first()
+        ReminderScheduler.syncDailyReminders(container.appContext, prefs)
     }
 
     fun setNumeralStyle(style: NumeralStyle) = viewModelScope.launch {
@@ -762,12 +777,14 @@ class JomaKhorochViewModel(
     fun setNotificationsEnabled(context: Context, enabled: Boolean) = viewModelScope.launch {
         prefsRepo.setNotificationsEnabled(enabled)
         val prefs = prefsRepo.preferencesFlow.first()
-        val isBn = prefs.language == AppLanguage.BANGLA
-        if (!enabled) {
-            ReminderScheduler.cancelDailyReminder(context)
-        } else if (prefs.dailyReminderEnabled) {
-            ReminderScheduler.scheduleDailyReminder(context, prefs.dailyReminderHour, prefs.dailyReminderMinute, isBn)
-        }
+        ReminderScheduler.syncDailyReminders(context, prefs)
+        val effectiveRepo = prefs.updateRepoOverride.ifBlank { BuildConfig.GITHUB_RELEASE_REPO }.trim()
+        AppUpdateBackgroundScheduler.syncSchedule(
+            context = context,
+            notificationsEnabled = enabled,
+            updateAlertsEnabled = prefs.updateAlertsEnabled,
+            configuredRepo = effectiveRepo
+        )
     }
 
     fun setBudgetAlertsEnabled(enabled: Boolean) = viewModelScope.launch {
@@ -805,17 +822,29 @@ class JomaKhorochViewModel(
     ) = viewModelScope.launch {
         prefsRepo.setDailyReminder(enabled, hour, minute)
         val prefs = prefsRepo.preferencesFlow.first()
-        val isBn = prefs.language == AppLanguage.BANGLA
-        if (enabled && prefs.notificationsEnabled) {
-            ReminderScheduler.scheduleDailyReminder(
-                context = context,
-                hour = hour ?: prefs.dailyReminderHour,
-                minute = minute ?: prefs.dailyReminderMinute,
-                isBangla = isBn
-            )
-        } else {
-            ReminderScheduler.cancelDailyReminder(context)
-        }
+        ReminderScheduler.syncDailyReminders(context, prefs)
+    }
+
+    fun setDailyMorningReminder(
+        context: Context,
+        enabled: Boolean,
+        hour: Int? = null,
+        minute: Int? = null
+    ) = viewModelScope.launch {
+        prefsRepo.setDailyMorningReminder(enabled, hour, minute)
+        val prefs = prefsRepo.preferencesFlow.first()
+        ReminderScheduler.syncDailyReminders(context, prefs)
+    }
+
+    fun setDailyEveningReminder(
+        context: Context,
+        enabled: Boolean,
+        hour: Int? = null,
+        minute: Int? = null
+    ) = viewModelScope.launch {
+        prefsRepo.setDailyEveningReminder(enabled, hour, minute)
+        val prefs = prefsRepo.preferencesFlow.first()
+        ReminderScheduler.syncDailyReminders(context, prefs)
     }
 
     fun sendTestNotification(context: Context, sentMsg: String, deniedMsg: String) {
@@ -827,6 +856,14 @@ class JomaKhorochViewModel(
     // App Update & Release Notifications
     fun setUpdateAlertsEnabled(enabled: Boolean) = viewModelScope.launch {
         prefsRepo.setUpdateAlertsEnabled(enabled)
+        val prefs = prefsRepo.preferencesFlow.first()
+        val effectiveRepo = prefs.updateRepoOverride.ifBlank { BuildConfig.GITHUB_RELEASE_REPO }.trim()
+        AppUpdateBackgroundScheduler.syncSchedule(
+            context = container.appContext,
+            notificationsEnabled = prefs.notificationsEnabled,
+            updateAlertsEnabled = enabled,
+            configuredRepo = effectiveRepo
+        )
     }
 
     fun dismissUpdateBanner(versionName: String) = viewModelScope.launch {
@@ -838,6 +875,13 @@ class JomaKhorochViewModel(
         if (trimmed.isEmpty()) {
             prefsRepo.setUpdateRepoOverride("")
             appUpdateState.update { it.copy(statusMessage = null, availableRelease = null, isUpToDate = false) }
+            val prefs = prefsRepo.preferencesFlow.first()
+            AppUpdateBackgroundScheduler.syncSchedule(
+                context = container.appContext,
+                notificationsEnabled = prefs.notificationsEnabled,
+                updateAlertsEnabled = prefs.updateAlertsEnabled,
+                configuredRepo = BuildConfig.GITHUB_RELEASE_REPO
+            )
             showMessage(savedMsg)
             return@launch
         }
@@ -847,6 +891,13 @@ class JomaKhorochViewModel(
             return@launch
         }
         prefsRepo.setUpdateRepoOverride(normalized)
+        val prefs = prefsRepo.preferencesFlow.first()
+        AppUpdateBackgroundScheduler.syncSchedule(
+            context = container.appContext,
+            notificationsEnabled = prefs.notificationsEnabled,
+            updateAlertsEnabled = prefs.updateAlertsEnabled,
+            configuredRepo = normalized
+        )
         showMessage(savedMsg)
         checkForAppUpdate(silent = false)
     }
@@ -894,6 +945,7 @@ class JomaKhorochViewModel(
             )
             val checkedAt = System.currentTimeMillis()
             hasAutoCheckedUpdateThisSession = true
+            prefsRepo.setLastUpdateCheckAtMillis(checkedAt)
 
             when (result) {
                 is UpdateCheckResult.UpdateAvailable -> {

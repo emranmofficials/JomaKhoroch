@@ -451,6 +451,28 @@ private fun JomaKhorochAppShell(
     var showNoteSheet by remember { mutableStateOf(false) }
     var showTaskSheet by remember { mutableStateOf(false) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
+    var autoPromptedUpdateVersion by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(
+        uiState.isReady,
+        uiState.isUnlocked,
+        uiState.preferences.onboardingCompleted,
+        uiState.preferences.dismissedUpdateVersion,
+        uiState.appUpdate.availableRelease?.versionName
+    ) {
+        val release = uiState.appUpdate.availableRelease
+        if (
+            release != null &&
+            uiState.isReady &&
+            uiState.isUnlocked &&
+            uiState.preferences.onboardingCompleted &&
+            uiState.preferences.dismissedUpdateVersion != release.versionName &&
+            autoPromptedUpdateVersion != release.versionName
+        ) {
+            autoPromptedUpdateVersion = release.versionName
+            showAppUpdateDialog = true
+        }
+    }
 
     LaunchedEffect(
         openUpdateRequested,
@@ -767,6 +789,12 @@ private fun JomaKhorochAppShell(
                                     onToggleUpdateAlerts = { viewModel.setUpdateAlertsEnabled(it) },
                                     onSetDailyReminder = { enabled, hour, minute ->
                                         viewModel.setDailyReminder(context, enabled, hour, minute)
+                                    },
+                                    onSetMorningReminder = { enabled, hour, minute ->
+                                        viewModel.setDailyMorningReminder(context, enabled, hour, minute)
+                                    },
+                                    onSetEveningReminder = { enabled, hour, minute ->
+                                        viewModel.setDailyEveningReminder(context, enabled, hour, minute)
                                     },
                                     onSendTestNotification = {
                                         val isBn = uiState.preferences.language == AppLanguage.BANGLA
@@ -1196,6 +1224,9 @@ private fun JomaKhorochAppShell(
                         )
                     }
                     showAppUpdateDialog = false
+                },
+                onSkipVersion = { version ->
+                    viewModel.dismissUpdateBanner(version)
                 },
                 onDismiss = { showAppUpdateDialog = false }
             )

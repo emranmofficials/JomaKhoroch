@@ -395,7 +395,7 @@ val BanglaStrings = AppStrings(
 )
 
 val EnglishStrings = AppStrings(
-    appName = "JomaKhoroch",
+    appName = "জমাখরচ",
     tagline = "Daily accounts, right in your hand.",
     offlineBadge = "Online & Offline",
     navHome = "Home",

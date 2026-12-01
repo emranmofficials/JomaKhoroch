@@ -32,13 +32,18 @@ data class AppPreferences(
     val notificationsEnabled: Boolean = true,
     val budgetAlertsEnabled: Boolean = true,
     val loanDueAlertsEnabled: Boolean = true,
-    val dailyReminderEnabled: Boolean = false,
+    val dailyReminderEnabled: Boolean = true,
+    val dailyMorningReminderEnabled: Boolean = true,
+    val dailyMorningReminderHour: Int = 9,
+    val dailyMorningReminderMinute: Int = 0,
+    val dailyEveningReminderEnabled: Boolean = true,
     val dailyReminderHour: Int = 21,
     val dailyReminderMinute: Int = 0,
     val updateAlertsEnabled: Boolean = true,
     val updateRepoOverride: String = "",
     val lastNotifiedUpdateVersion: String = "",
     val dismissedUpdateVersion: String = "",
+    val lastUpdateCheckAtMillis: Long = 0L,
     val profileNameOverride: String = "",
     val profileBusinessName: String = "",
     val profilePhotoPath: String = ""
@@ -62,12 +67,17 @@ class AppPreferencesRepository(private val context: Context) {
         val BUDGET_ALERTS_ENABLED = booleanPreferencesKey("budget_alerts_enabled")
         val LOAN_DUE_ALERTS_ENABLED = booleanPreferencesKey("loan_due_alerts_enabled")
         val DAILY_REMINDER_ENABLED = booleanPreferencesKey("daily_reminder_enabled")
+        val DAILY_MORNING_ENABLED = booleanPreferencesKey("daily_morning_reminder_enabled")
+        val DAILY_MORNING_HOUR = longPreferencesKey("daily_morning_reminder_hour")
+        val DAILY_MORNING_MINUTE = longPreferencesKey("daily_morning_reminder_minute")
+        val DAILY_EVENING_ENABLED = booleanPreferencesKey("daily_evening_reminder_enabled")
         val DAILY_REMINDER_HOUR = longPreferencesKey("daily_reminder_hour")
         val DAILY_REMINDER_MINUTE = longPreferencesKey("daily_reminder_minute")
         val UPDATE_ALERTS_ENABLED = booleanPreferencesKey("update_alerts_enabled")
         val UPDATE_REPO_OVERRIDE = stringPreferencesKey("update_repo_override")
         val LAST_NOTIFIED_UPDATE_VERSION = stringPreferencesKey("last_notified_update_version")
         val DISMISSED_UPDATE_VERSION = stringPreferencesKey("dismissed_update_version")
+        val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at_millis")
         val PROFILE_NAME_OVERRIDE = stringPreferencesKey("profile_name_override")
         val PROFILE_BUSINESS_NAME = stringPreferencesKey("profile_business_name")
         val PROFILE_PHOTO_PATH = stringPreferencesKey("profile_photo_path")
@@ -91,13 +101,18 @@ class AppPreferencesRepository(private val context: Context) {
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             budgetAlertsEnabled = prefs[Keys.BUDGET_ALERTS_ENABLED] ?: true,
             loanDueAlertsEnabled = prefs[Keys.LOAN_DUE_ALERTS_ENABLED] ?: true,
-            dailyReminderEnabled = prefs[Keys.DAILY_REMINDER_ENABLED] ?: false,
+            dailyReminderEnabled = prefs[Keys.DAILY_REMINDER_ENABLED] ?: true,
+            dailyMorningReminderEnabled = prefs[Keys.DAILY_MORNING_ENABLED] ?: true,
+            dailyMorningReminderHour = (prefs[Keys.DAILY_MORNING_HOUR] ?: 9L).toInt().coerceIn(0, 23),
+            dailyMorningReminderMinute = (prefs[Keys.DAILY_MORNING_MINUTE] ?: 0L).toInt().coerceIn(0, 59),
+            dailyEveningReminderEnabled = prefs[Keys.DAILY_EVENING_ENABLED] ?: true,
             dailyReminderHour = (prefs[Keys.DAILY_REMINDER_HOUR] ?: 21L).toInt().coerceIn(0, 23),
             dailyReminderMinute = (prefs[Keys.DAILY_REMINDER_MINUTE] ?: 0L).toInt().coerceIn(0, 59),
             updateAlertsEnabled = prefs[Keys.UPDATE_ALERTS_ENABLED] ?: true,
             updateRepoOverride = prefs[Keys.UPDATE_REPO_OVERRIDE] ?: "",
             lastNotifiedUpdateVersion = prefs[Keys.LAST_NOTIFIED_UPDATE_VERSION] ?: "",
             dismissedUpdateVersion = prefs[Keys.DISMISSED_UPDATE_VERSION] ?: "",
+            lastUpdateCheckAtMillis = prefs[Keys.LAST_UPDATE_CHECK_AT] ?: 0L,
             profileNameOverride = prefs[Keys.PROFILE_NAME_OVERRIDE] ?: "",
             profileBusinessName = prefs[Keys.PROFILE_BUSINESS_NAME] ?: "",
             profilePhotoPath = prefs[Keys.PROFILE_PHOTO_PATH] ?: ""
@@ -180,6 +195,22 @@ class AppPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun setDailyMorningReminder(enabled: Boolean, hour: Int? = null, minute: Int? = null) {
+        context.jomaKhorochDataStore.edit {
+            it[Keys.DAILY_MORNING_ENABLED] = enabled
+            if (hour != null) it[Keys.DAILY_MORNING_HOUR] = hour.coerceIn(0, 23).toLong()
+            if (minute != null) it[Keys.DAILY_MORNING_MINUTE] = minute.coerceIn(0, 59).toLong()
+        }
+    }
+
+    suspend fun setDailyEveningReminder(enabled: Boolean, hour: Int? = null, minute: Int? = null) {
+        context.jomaKhorochDataStore.edit {
+            it[Keys.DAILY_EVENING_ENABLED] = enabled
+            if (hour != null) it[Keys.DAILY_REMINDER_HOUR] = hour.coerceIn(0, 23).toLong()
+            if (minute != null) it[Keys.DAILY_REMINDER_MINUTE] = minute.coerceIn(0, 59).toLong()
+        }
+    }
+
     suspend fun setUpdateAlertsEnabled(enabled: Boolean) {
         context.jomaKhorochDataStore.edit { it[Keys.UPDATE_ALERTS_ENABLED] = enabled }
     }
@@ -194,6 +225,10 @@ class AppPreferencesRepository(private val context: Context) {
 
     suspend fun setDismissedUpdateVersion(version: String) {
         context.jomaKhorochDataStore.edit { it[Keys.DISMISSED_UPDATE_VERSION] = version }
+    }
+
+    suspend fun setLastUpdateCheckAtMillis(timestampMillis: Long) {
+        context.jomaKhorochDataStore.edit { it[Keys.LAST_UPDATE_CHECK_AT] = timestampMillis }
     }
 
     suspend fun setProfileDetails(displayName: String, businessName: String) {

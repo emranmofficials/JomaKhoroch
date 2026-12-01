@@ -136,10 +136,10 @@ fun PinLockScreen(
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = strings.appName,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+                    JomaKhorochWordmark(
+                        size = BrandWordmarkSize.Medium,
+                        onDarkSurface = false,
+                        showFlourish = true
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(

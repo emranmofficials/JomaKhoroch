@@ -8,6 +8,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
+// Authentic Bengali calligraphic display font for the "জমাখরচ" brand wordmark
+val BrandCalligraphyFont = FontFamily(
+    Font(R.font.galada, FontWeight.Normal),
+    Font(R.font.galada, FontWeight.Medium),
+    Font(R.font.galada, FontWeight.SemiBold),
+    Font(R.font.galada, FontWeight.Bold)
+)
+
+// Refined Bengali editorial serif font for expressive display headings
+val TiroBanglaFont = FontFamily(
+    Font(R.font.tiro_bangla, FontWeight.Normal),
+    Font(R.font.tiro_bangla, FontWeight.Medium),
+    Font(R.font.tiro_bangla, FontWeight.SemiBold),
+    Font(R.font.tiro_bangla, FontWeight.Bold)
+)
+
 val HindSiliguriFont = FontFamily(
     Font(R.font.hind_siliguri, FontWeight.Normal),
     Font(R.font.hind_siliguri, FontWeight.Medium),
@@ -22,9 +38,16 @@ val PlusJakartaSansFont = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Bold)
 )
 
-// Bengali-first typography with generous line-heights for clean matra rendering
-// and tabular numerals ("tnum") for crisp financial alignment.
+// Bengali-first typography with calligraphic brand display, editorial serif headings,
+// generous line-heights for clean matra rendering, and tabular numerals ("tnum") for crisp financial alignment.
 val Typography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = BrandCalligraphyFont,
+        fontWeight = FontWeight.Normal,
+        fontSize = 38.sp,
+        lineHeight = 50.sp,
+        letterSpacing = 0.sp
+    ),
     displayMedium = TextStyle(
         fontFamily = PlusJakartaSansFont,
         fontWeight = FontWeight.Bold,
@@ -42,17 +65,17 @@ val Typography = Typography(
         fontFeatureSettings = "tnum"
     ),
     headlineMedium = TextStyle(
-        fontFamily = HindSiliguriFont,
+        fontFamily = TiroBanglaFont,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
-        lineHeight = 34.sp,
+        lineHeight = 36.sp,
         fontFeatureSettings = "tnum"
     ),
     headlineSmall = TextStyle(
-        fontFamily = HindSiliguriFont,
+        fontFamily = TiroBanglaFont,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
-        lineHeight = 30.sp,
+        lineHeight = 31.sp,
         fontFeatureSettings = "tnum"
     ),
     titleLarge = TextStyle(

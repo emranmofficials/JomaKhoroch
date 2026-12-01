@@ -7,8 +7,14 @@ import com.example.data.cloud.NetworkMonitor
 import com.example.data.local.JomaKhorochDatabase
 import com.example.data.preferences.AppPreferencesRepository
 import com.example.data.repository.JomaKhorochRepository
+import com.example.infrastructure.AppUpdateBackgroundScheduler
 import com.example.infrastructure.EncryptedBackupManager
 import com.example.infrastructure.ReminderScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 class AppContainer(application: Application) {
@@ -35,9 +41,24 @@ class JomaKhorochApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
         ReminderScheduler.ensureChannel(this)
+        appScope.launch {
+            runCatching {
+                val prefs = container.preferences.preferencesFlow.first()
+                val effectiveRepo = prefs.updateRepoOverride.ifBlank { BuildConfig.GITHUB_RELEASE_REPO }.trim()
+                AppUpdateBackgroundScheduler.syncSchedule(
+                    context = applicationContext,
+                    notificationsEnabled = prefs.notificationsEnabled,
+                    updateAlertsEnabled = prefs.updateAlertsEnabled,
+                    configuredRepo = effectiveRepo
+                )
+                ReminderScheduler.syncDailyReminders(applicationContext, prefs)
+            }
+        }
     }
 }

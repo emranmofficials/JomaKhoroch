@@ -66,6 +66,8 @@ import com.example.core.localization.AppLanguage
 import com.example.core.localization.LocalAppStrings
 import com.example.data.cloud.attemptAutoSignIn
 import com.example.data.cloud.onGoogleSignInClicked
+import com.example.presentation.components.BrandWordmarkSize
+import com.example.presentation.components.JomaKhorochWordmark
 import com.example.ui.theme.DeepForestDark
 import com.example.ui.theme.DeepForestGreen
 import com.example.ui.theme.EmeraldGreen
@@ -193,22 +195,29 @@ fun AuthScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                Image(
-                    painter = painterResource(id = R.drawable.jomakhoroch_logo),
-                    contentDescription = strings.appName,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(132.dp)
-                        .testTag("auth_brand_logo")
-                )
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color(0xFF1B6242),
+                    border = BorderStroke(1.5.dp, Color(0xFFD9A648).copy(alpha = 0.55f)),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.size(112.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.jomakhoroch_logo),
+                        contentDescription = strings.appName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("auth_brand_logo")
+                    )
+                }
 
                 Spacer(Modifier.height(10.dp))
 
-                Text(
-                    text = "JomaKhoroch",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFFFF3D4)
+                JomaKhorochWordmark(
+                    size = BrandWordmarkSize.Hero,
+                    onDarkSurface = true,
+                    showFlourish = true
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(

@@ -9,7 +9,9 @@ import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.util.Locale
 
 data class AppReleaseInfo(
     val tagName: String,
@@ -18,7 +20,9 @@ data class AppReleaseInfo(
     val releaseNotes: String,
     val releasePageUrl: String,
     val apkDownloadUrl: String,
-    val publishedAt: String
+    val publishedAt: String,
+    val apkFileName: String = "",
+    val apkSizeBytes: Long? = null
 )
 
 sealed interface UpdateCheckResult {
@@ -32,6 +36,18 @@ sealed interface UpdateCheckResult {
 object AppUpdateChecker {
 
     private val repoSlugRegex = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    private val trustedGitHubHosts = setOf(
+        "github.com",
+        "www.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com"
+    )
+
+    internal data class ReleaseAssetMeta(
+        val name: String,
+        val downloadUrl: String,
+        val sizeBytes: Long?
+    )
 
     /**
      * Accepts either "owner/repo" or a full GitHub URL like "https://github.com/owner/repo(.git)".
@@ -53,6 +69,20 @@ object AppUpdateChecker {
         if (parts.size < 2) return null
         val slug = "${parts[0]}/${parts[1]}"
         return if (repoSlugRegex.matches(slug)) slug else null
+    }
+
+    /**
+     * Strict HTTPS allowlist check for GitHub release and asset download URLs.
+     */
+    fun isTrustedGitHubHttpsUrl(rawUrl: String): Boolean {
+        val trimmed = rawUrl.trim()
+        if (!trimmed.startsWith("https://")) return false
+        return runCatching {
+            val uri = URI(trimmed)
+            val scheme = uri.scheme?.lowercase(Locale.ROOT)
+            val host = uri.host?.lowercase(Locale.ROOT)
+            scheme == "https" && host != null && host in trustedGitHubHosts
+        }.getOrDefault(false)
     }
 
     /**
@@ -91,30 +121,100 @@ object AppUpdateChecker {
         assets: List<Pair<String, String>>,
         releasePageUrl: String
     ): String? {
-        var preferredReleaseApk: String? = null
-        var nonDebugApk: String? = null
-        var anyApk: String? = null
+        val meta = assets.map { (name, url) -> ReleaseAssetMeta(name, url, null) }
+        return selectBestAsset(meta, releasePageUrl)?.downloadUrl
+    }
 
-        for ((rawName, rawUrl) in assets) {
-            val name = rawName.lowercase()
-            val downloadUrl = rawUrl.trim()
-            if (!downloadUrl.startsWith("https://")) continue
+    internal fun selectBestAsset(
+        assets: List<ReleaseAssetMeta>,
+        releasePageUrl: String
+    ): ReleaseAssetMeta? {
+        var preferredReleaseApk: ReleaseAssetMeta? = null
+        var nonDebugApk: ReleaseAssetMeta? = null
+        var anyApk: ReleaseAssetMeta? = null
+
+        for (asset in assets) {
+            val name = asset.name.lowercase(Locale.ROOT)
+            val downloadUrl = asset.downloadUrl.trim()
+            if (!isTrustedGitHubHttpsUrl(downloadUrl)) continue
+            val sanitized = asset.copy(downloadUrl = downloadUrl)
             when {
                 name.endsWith("-release.apk") -> {
-                    preferredReleaseApk = downloadUrl
+                    preferredReleaseApk = sanitized
                     break
                 }
                 name.endsWith(".apk") && !name.contains("debug") && nonDebugApk == null -> {
-                    nonDebugApk = downloadUrl
+                    nonDebugApk = sanitized
                 }
                 name.endsWith(".apk") && anyApk == null -> {
-                    anyApk = downloadUrl
+                    anyApk = sanitized
                 }
             }
         }
 
-        val finalUrl = preferredReleaseApk ?: nonDebugApk ?: anyApk ?: releasePageUrl.trim()
-        return finalUrl.takeIf { it.startsWith("https://") }
+        val selected = preferredReleaseApk ?: nonDebugApk ?: anyApk
+        if (selected != null) return selected
+
+        val safePage = releasePageUrl.trim()
+        return if (isTrustedGitHubHttpsUrl(safePage)) {
+            ReleaseAssetMeta(name = "", downloadUrl = safePage, sizeBytes = null)
+        } else {
+            null
+        }
+    }
+
+    /**
+     * Converts raw GitHub release markdown into concise, readable bullet points.
+     */
+    fun parseReleaseNotesBullets(rawNotes: String, maxItems: Int = 8): List<String> {
+        if (rawNotes.isBlank()) return emptyList()
+        return rawNotes
+            .lineSequence()
+            .map { it.trim() }
+            .filter { line ->
+                line.isNotBlank() &&
+                    !line.startsWith("---") &&
+                    !line.startsWith("```") &&
+                    !line.startsWith("<!--")
+            }
+            .map { line ->
+                line
+                    .replace(Regex("^#+\\s*"), "")
+                    .replace(Regex("^[-*•+]\\s*"), "")
+                    .replace(Regex("^\\d+[.)]\\s*"), "")
+                    .replace("**", "")
+                    .replace("__", "")
+                    .replace("`", "")
+                    .trim()
+            }
+            .filter { it.isNotBlank() && it.length >= 2 }
+            .distinct()
+            .take(maxItems)
+            .map { if (it.length > 180) it.take(177).trimEnd() + "…" else it }
+            .toList()
+    }
+
+    fun formatFileSize(bytes: Long?): String? {
+        if (bytes == null || bytes <= 0L) return null
+        val mb = bytes / (1024.0 * 1024.0)
+        return if (mb >= 1.0) {
+            String.format(Locale.US, "%.1f MB", mb)
+        } else {
+            val kb = (bytes / 1024.0).coerceAtLeast(1.0)
+            String.format(Locale.US, "%.0f KB", kb)
+        }
+    }
+
+    fun formatPublishedDateShort(isoPublishedAt: String): String? {
+        val datePart = isoPublishedAt.trim().take(10)
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(datePart)) return null
+        val parts = datePart.split('-')
+        val year = parts[0]
+        val monthIdx = parts[1].toIntOrNull()?.minus(1) ?: return null
+        val day = parts[2].toIntOrNull() ?: return null
+        val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        val monthName = months.getOrNull(monthIdx) ?: return null
+        return "$day $monthName $year"
     }
 
     internal fun parseReleaseJson(jsonBody: String): AppReleaseInfo? {
@@ -128,27 +228,35 @@ object AppUpdateChecker {
         val releasePageUrl = root.optString("html_url").trim()
         val publishedAt = root.optString("published_at").trim()
 
-        val assetPairs = mutableListOf<Pair<String, String>>()
+        val assetMetas = mutableListOf<ReleaseAssetMeta>()
         val assets = root.optJSONArray("assets")
         if (assets != null) {
             for (i in 0 until assets.length()) {
                 val asset = assets.optJSONObject(i) ?: continue
-                assetPairs.add(
-                    asset.optString("name") to asset.optString("browser_download_url")
+                val rawSize = asset.optLong("size", -1L)
+                assetMetas.add(
+                    ReleaseAssetMeta(
+                        name = asset.optString("name"),
+                        downloadUrl = asset.optString("browser_download_url"),
+                        sizeBytes = rawSize.takeIf { it > 0L }
+                    )
                 )
             }
         }
 
-        val finalDownloadUrl = selectBestDownloadUrl(assetPairs, releasePageUrl) ?: return null
+        val selectedAsset = selectBestAsset(assetMetas, releasePageUrl) ?: return null
+        val safePageUrl = releasePageUrl.takeIf { isTrustedGitHubHttpsUrl(it) } ?: selectedAsset.downloadUrl
 
         return AppReleaseInfo(
             tagName = tagName,
             versionName = versionName,
             releaseTitle = releaseTitle,
             releaseNotes = releaseNotes,
-            releasePageUrl = releasePageUrl.ifBlank { finalDownloadUrl },
-            apkDownloadUrl = finalDownloadUrl,
-            publishedAt = publishedAt
+            releasePageUrl = safePageUrl,
+            apkDownloadUrl = selectedAsset.downloadUrl,
+            publishedAt = publishedAt,
+            apkFileName = selectedAsset.name,
+            apkSizeBytes = selectedAsset.sizeBytes
         )
     }
 
@@ -200,12 +308,12 @@ object AppUpdateChecker {
 
     /**
      * Google Play policy-compliant update handoff:
-     * Opens the official HTTPS release or APK download URL in the system browser/downloader
-     * without declaring REQUEST_INSTALL_PACKAGES or downloading/executing binaries inside the app.
+     * Opens the verified HTTPS GitHub release or APK download URL in the system browser
+     * without declaring REQUEST_INSTALL_PACKAGES or executing external binaries inside the app.
      */
     fun openUpdateInBrowser(context: Context, url: String): Boolean {
         val sanitized = url.trim()
-        if (!sanitized.startsWith("https://")) return false
+        if (!isTrustedGitHubHttpsUrl(sanitized)) return false
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(sanitized)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
