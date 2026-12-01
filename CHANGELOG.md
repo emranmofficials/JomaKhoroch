@@ -2,6 +2,12 @@
 
 All notable changes to **JomaKhoroch (জমাখরচ)** are documented in this file.
 
+## [1.5.5] - Launcher Icon Fix
+
+### Fixed
+- **Uploaded Icon Restored:** v1.5.4 accidentally replaced the newly uploaded launcher icons with the older brand icon in all mipmap densities. The uploaded icons are now restored across mdpi–xxxhdpi for both square and round variants.
+- **Adaptive Icon Foreground:** Android 8+ adaptive launcher icons now use your uploaded `ic_jomakhoroch_foreground_1795697317536` asset with the original `#176B45` background instead of the outdated generated drawable, so the new icon is visible on modern devices too.
+
 ## [1.5.4] - Refreshed Branding & Launcher Icons
 
 ### Improved
