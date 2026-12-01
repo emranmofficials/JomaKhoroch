@@ -2,6 +2,12 @@
 
 All notable changes to **JomaKhoroch (জমাখরচ)** are documented in this file.
 
+## [1.5.4] - Refreshed Branding & Launcher Icons
+
+### Improved
+- **Automated Brand Asset Sync:** Build-time task now copies the canonical icon and logo PNGs from the repository root into drawable resources for every variant, keeping branding consistent without duplicated assets.
+- **Refreshed Launcher Icons:** Regenerated all launcher icon densities (mdpi through xxxhdpi) with the updated JomaKhoroch branding, including adaptive round icons.
+
 ## [1.5.3] - Persistent Release Signing & Google Sign-In Configuration
 
 ### Improved
