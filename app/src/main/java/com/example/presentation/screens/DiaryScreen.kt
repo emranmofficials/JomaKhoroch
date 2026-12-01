@@ -127,8 +127,23 @@ import com.example.core.util.DateUtils
 import com.example.data.local.entity.NoteAttachmentEntity
 import com.example.data.local.entity.NoteEntity
 import com.example.data.local.entity.TaskEntity
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.presentation.components.FormDateSelectorRow
+import com.example.presentation.components.FormErrorBanner
+import com.example.presentation.components.FormFieldGroupCard
+import com.example.presentation.components.FormModalSheet
+import com.example.presentation.components.FormPrimaryButton
+import com.example.presentation.components.FormSectionLabel
 import com.example.presentation.components.PremiumHeader
 import com.example.presentation.components.PremiumSearchBar
+import com.example.presentation.components.StyledFormTextField
 import com.example.presentation.state.JomaKhorochUiState
 import com.example.ui.theme.DeepEmerald
 import com.example.ui.theme.ForestGreen
@@ -1458,7 +1473,6 @@ private fun MockupReminderRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditNoteSheet(
     existing: NoteEntity?,
@@ -1480,6 +1494,12 @@ fun AddEditNoteSheet(
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val language = LocalLanguage.current
+    val numerals = LocalNumeralStyle.current
+    val finance = LocalFinanceColors.current
+    val focusManager = LocalFocusManager.current
+    val isBn = language == AppLanguage.BANGLA
+
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var content by remember { mutableStateOf(existing?.content ?: "") }
     var category by remember { mutableStateOf(existing?.category ?: initialCategory) }
@@ -1494,6 +1514,7 @@ fun AddEditNoteSheet(
     var newChecklistItem by remember { mutableStateOf("") }
     val pendingPhotos = remember { mutableStateListOf<Uri>() }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var titleError by remember { mutableStateOf(false) }
 
     // Zero-permission Android Photo Picker (Play Policy compliant)
     val photoPicker = rememberLauncherForActivityResult(
@@ -1502,92 +1523,149 @@ fun AddEditNoteSheet(
         uri?.let { pendingPhotos.add(it) }
     }
 
-    val noteSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val headerIcon = when (category) {
+        "SHOPPING_LIST" -> Icons.AutoMirrored.Filled.FormatListBulleted
+        "PHONE_ADDRESS" -> Icons.Filled.PersonAdd
+        "IMPORTANT" -> Icons.Filled.Star
+        else -> Icons.Filled.NoteAdd
+    }
+    val sheetTitle = if (existing == null) {
+        strings.addNote
+    } else {
+        if (isBn) "নোট সম্পাদনা" else "Edit Note"
+    }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = noteSheetState,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(strings.addNote, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-
-            val catOptions = listOf(
-                "PERSONAL" to strings.personalNote,
-                "SHOPPING_LIST" to strings.shoppingList,
-                "PHONE_ADDRESS" to strings.phoneAddress,
-                "IMPORTANT" to strings.importantInfo
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(catOptions) { (key, label) ->
-                    FilterChip(
-                        selected = category == key,
-                        onClick = { category = key },
-                        label = { Text(label) }
+    FormModalSheet(
+        title = sheetTitle,
+        subtitle = if (isBn) "নোট, চেকলিস্ট বা গুরুত্বপূর্ণ তথ্য সংরক্ষণ করুন" else "Save notes, checklists or contacts",
+        headerIcon = headerIcon,
+        onDismiss = onDismiss,
+        footer = {
+            FormPrimaryButton(
+                text = strings.save,
+                icon = Icons.Filled.Check,
+                modifier = Modifier.testTag("save_note_button"),
+                onClick = {
+                    if (title.isBlank()) {
+                        titleError = true
+                        errorMsg = strings.requiredFieldError
+                        return@FormPrimaryButton
+                    }
+                    if (category == "SHOPPING_LIST" && newChecklistItem.isNotBlank()) {
+                        checklist.add(ChecklistEntry(newChecklistItem.trim(), false))
+                        newChecklistItem = ""
+                    }
+                    onSave(
+                        existing?.id ?: 0L,
+                        existing?.createdAt ?: System.currentTimeMillis(),
+                        title.trim(),
+                        content.trim(),
+                        category,
+                        encodeChecklistJson(checklist),
+                        phone.trim(),
+                        address.trim(),
+                        isPinned,
+                        pendingPhotos.toList()
                     )
                 }
+            )
+        }
+    ) {
+        val catOptions = listOf(
+            Triple("PERSONAL", strings.personalNote, Icons.Filled.Description),
+            Triple("SHOPPING_LIST", strings.shoppingList, Icons.AutoMirrored.Filled.FormatListBulleted),
+            Triple("PHONE_ADDRESS", strings.phoneAddress, Icons.Filled.Phone),
+            Triple("IMPORTANT", strings.importantInfo, Icons.Filled.Star)
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(catOptions, key = { it.first }) { (key, label, icon) ->
+                val selected = category == key
+                FilterChip(
+                    selected = selected,
+                    onClick = { category = key },
+                    leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(12.dp)
+                )
             }
+        }
 
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it; errorMsg = null },
-                label = { Text(strings.noteTitle) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("note_title_input")
-            )
+        StyledFormTextField(
+            value = title,
+            onValueChange = { title = it; titleError = false; errorMsg = null },
+            label = strings.noteTitle,
+            placeholder = if (isBn) "নোটের শিরোনাম লিখুন" else "Enter note title",
+            leadingIcon = Icons.Filled.Title,
+            isError = titleError,
+            imeAction = ImeAction.Next,
+            modifier = Modifier.testTag("note_title_input")
+        )
 
-            OutlinedTextField(
-                value = content,
-                onValueChange = { content = it },
-                label = { Text(strings.noteContent) },
-                minLines = 2,
-                maxLines = 5,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+        StyledFormTextField(
+            value = content,
+            onValueChange = { content = it },
+            label = strings.noteContent,
+            placeholder = if (isBn) "বিস্তারিত বিবরণ লিখুন..." else "Write details here...",
+            leadingIcon = Icons.Filled.Description,
+            singleLine = false,
+            minLines = 2,
+            maxLines = 5,
+            imeAction = if (category == "PERSONAL" || category == "IMPORTANT") ImeAction.Done else ImeAction.Next,
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+        )
 
-            if (category == "PHONE_ADDRESS") {
-                OutlinedTextField(
+        if (category == "PHONE_ADDRESS") {
+            FormFieldGroupCard {
+                FormSectionLabel(
+                    title = strings.phoneAddress,
+                    icon = Icons.Filled.Phone
+                )
+                StyledFormTextField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text(strings.phoneNumber) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    label = strings.phoneNumber,
+                    leadingIcon = Icons.Filled.Phone,
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Next
                 )
-                OutlinedTextField(
+                StyledFormTextField(
                     value = address,
                     onValueChange = { address = it },
-                    label = { Text(strings.address) },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    label = strings.address,
+                    leadingIcon = Icons.Filled.LocationOn,
+                    singleLine = false,
+                    maxLines = 2,
+                    imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
                 )
             }
+        }
 
-            if (category == "SHOPPING_LIST") {
+        if (category == "SHOPPING_LIST") {
+            FormFieldGroupCard {
+                val countBadge = CurrencyFormatter.toLocalizedDigits(checklist.size.toString(), numerals)
+                FormSectionLabel(
+                    title = "${strings.shoppingList} ($countBadge)",
+                    icon = Icons.AutoMirrored.Filled.FormatListBulleted
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
+                    StyledFormTextField(
                         value = newChecklistItem,
                         onValueChange = { newChecklistItem = it },
-                        label = { Text(strings.addChecklistItem) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        label = strings.addChecklistItem,
+                        imeAction = ImeAction.Done,
+                        keyboardActions = KeyboardActions(onDone = {
+                            if (newChecklistItem.isNotBlank()) {
+                                checklist.add(ChecklistEntry(newChecklistItem.trim(), false))
+                                newChecklistItem = ""
+                            } else {
+                                focusManager.clearFocus()
+                            }
+                        }),
                         modifier = Modifier.weight(1f)
                     )
                     Button(
@@ -1597,8 +1675,11 @@ fun AddEditNoteSheet(
                                 newChecklistItem = ""
                             }
                         },
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Icon(Icons.Filled.Add, contentDescription = null) }
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.height(54.dp)
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = strings.addChecklistItem)
+                    }
                 }
                 checklist.forEachIndexed { idx, entry ->
                     Row(
@@ -1606,39 +1687,99 @@ fun AddEditNoteSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("• ${entry.text}", style = MaterialTheme.typography.bodyMedium)
-                        IconButton(onClick = { checklist.removeAt(idx) }) {
-                            Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Text(entry.text, style = MaterialTheme.typography.bodyMedium)
                         }
+                        IconButton(
+                            onClick = { checklist.removeAt(idx) },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.DeleteOutline,
+                                contentDescription = strings.delete,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    if (idx < checklist.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     }
                 }
             }
+        }
 
-            if (existingAttachments.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(existingAttachments, key = { it.id }) { att ->
-                        Box {
-                            AsyncImage(
-                                model = File(att.filePath),
-                                contentDescription = att.caption.ifBlank { title },
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                            )
-                            IconButton(
-                                onClick = { onDeleteAttachment(att) },
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(24.dp)
-                            ) {
-                                Icon(Icons.Filled.Close, contentDescription = strings.delete, modifier = Modifier.size(16.dp))
+        // Photo Attachments (both saved and newly picked pending photos)
+        if (existingAttachments.isNotEmpty() || pendingPhotos.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(existingAttachments, key = { "existing_${it.id}" }) { att ->
+                    Box(modifier = Modifier.size(78.dp)) {
+                        AsyncImage(
+                            model = File(att.filePath),
+                            contentDescription = att.caption.ifBlank { title },
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                        )
+                        Surface(
+                            onClick = { onDeleteAttachment(att) },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                                .size(22.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Close, contentDescription = strings.delete, modifier = Modifier.size(13.dp))
+                            }
+                        }
+                    }
+                }
+                items(pendingPhotos.indices.toList(), key = { "pending_$it" }) { idx ->
+                    val uri = pendingPhotos[idx]
+                    Box(modifier = Modifier.size(78.dp)) {
+                        AsyncImage(
+                            model = uri,
+                            contentDescription = strings.attachPhoto,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                        )
+                        Surface(
+                            onClick = { pendingPhotos.removeAt(idx) },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                                .size(22.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Close, contentDescription = strings.delete, modifier = Modifier.size(13.dp))
                             }
                         }
                     }
                 }
             }
+        }
 
+        // Photo Picker & Pin Note Card
+        FormFieldGroupCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1652,50 +1793,29 @@ fun AddEditNoteSheet(
                 ) {
                     Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("${strings.attachPhoto} (${existingAttachments.size + pendingPhotos.size})")
+                    val totalPhotos = CurrencyFormatter.toLocalizedDigits(
+                        (existingAttachments.size + pendingPhotos.size).toString(),
+                        numerals
+                    )
+                    Text("${strings.attachPhoto} ($totalPhotos)", fontWeight = FontWeight.SemiBold)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings.pinNote, style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.width(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PushPin,
+                        contentDescription = null,
+                        tint = if (isPinned) finance.goldAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(strings.pinNote, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     Switch(checked = isPinned, onCheckedChange = { isPinned = it })
                 }
             }
-
-            errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-
-            Button(
-                onClick = {
-                    if (title.isBlank()) {
-                        errorMsg = strings.requiredFieldError
-                        return@Button
-                    }
-                    // If user typed a checklist item without tapping "+", auto-include it
-                    if (category == "SHOPPING_LIST" && newChecklistItem.isNotBlank()) {
-                        checklist.add(ChecklistEntry(newChecklistItem.trim(), false))
-                        newChecklistItem = ""
-                    }
-                    onSave(
-                        existing?.id ?: 0L,
-                        existing?.createdAt ?: System.currentTimeMillis(),
-                        title,
-                        content,
-                        category,
-                        encodeChecklistJson(checklist),
-                        phone,
-                        address,
-                        isPinned,
-                        pendingPhotos.toList()
-                    )
-                },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("save_note_button")
-            ) { Text(strings.save, fontWeight = FontWeight.Bold) }
-
-            Spacer(Modifier.height(18.dp))
         }
+
+        FormErrorBanner(message = errorMsg)
     }
 }
 
@@ -1709,6 +1829,9 @@ fun AddTaskSheet(
     val language = LocalLanguage.current
     val numerals = LocalNumeralStyle.current
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val isBn = language == AppLanguage.BANGLA
+
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var taskType by remember { mutableStateOf("DAILY") }
@@ -1717,6 +1840,7 @@ fun AddTaskSheet(
     var enableReminder by remember { mutableStateOf(false) }
     var reminderOffsetHours by remember { mutableIntStateOf(2) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var titleError by remember { mutableStateOf(false) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -1724,76 +1848,113 @@ fun AddTaskSheet(
         enableReminder = granted
     }
 
-    val taskSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = taskSheetState,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(strings.addTask, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-
-            val types = listOf(
-                "DAILY" to strings.dailyTask,
-                "BILL" to strings.billReminder,
-                "LOAN_REPAYMENT" to strings.loanReminder,
-                "CUSTOM" to strings.customReminder
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(types) { (key, label) ->
-                    FilterChip(selected = taskType == key, onClick = { taskType = key }, label = { Text(label) })
+    FormModalSheet(
+        title = strings.addTask,
+        subtitle = if (isBn) "গুরুত্বপূর্ণ কাজ, বিল বা রিমাইন্ডার সেট করুন" else "Schedule a task, bill or reminder",
+        headerIcon = Icons.Filled.Alarm,
+        onDismiss = onDismiss,
+        footer = {
+            FormPrimaryButton(
+                text = strings.save,
+                icon = Icons.Filled.Check,
+                modifier = Modifier.testTag("save_task_button"),
+                onClick = {
+                    if (title.isBlank()) {
+                        titleError = true
+                        errorMsg = strings.requiredFieldError
+                        return@FormPrimaryButton
+                    }
+                    val now = System.currentTimeMillis()
+                    val reminderTime = if (enableReminder) now + reminderOffsetHours * 3_600_000L else null
+                    onSave(
+                        title.trim(),
+                        description.trim(),
+                        taskType,
+                        dueDateMillis,
+                        reminderTime
+                    )
                 }
-            }
-
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it; errorMsg = null },
-                label = { Text(strings.taskTitle) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("task_title_input")
             )
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it },
-                label = { Text(strings.description) },
-                maxLines = 2,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedButton(
-                onClick = { showDatePicker = true },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Filled.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "${strings.dueDate}: ${
-                        dueDateMillis?.let { DateUtils.formatDate(it, language, numerals) } ?: "-"
-                    }"
+        }
+    ) {
+        val types = listOf(
+            Triple("DAILY", strings.dailyTask, Icons.Filled.EventNote),
+            Triple("BILL", strings.billReminder, Icons.Filled.ReceiptLong),
+            Triple("LOAN_REPAYMENT", strings.loanReminder, Icons.Filled.Handshake),
+            Triple("CUSTOM", strings.customReminder, Icons.Filled.Alarm)
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(types, key = { it.first }) { (key, label, icon) ->
+                val selected = taskType == key
+                FilterChip(
+                    selected = selected,
+                    onClick = { taskType = key },
+                    leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(12.dp)
                 )
             }
+        }
 
+        StyledFormTextField(
+            value = title,
+            onValueChange = { title = it; titleError = false; errorMsg = null },
+            label = strings.taskTitle,
+            placeholder = if (isBn) "যেমন: বিদ্যুৎ বিল পরিশোধ" else "e.g., Pay electricity bill",
+            leadingIcon = Icons.Filled.Title,
+            isError = titleError,
+            imeAction = ImeAction.Next,
+            modifier = Modifier.testTag("task_title_input")
+        )
+
+        StyledFormTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = strings.description,
+            placeholder = if (isBn) "অতিরিক্ত নোট (ঐচ্ছিক)" else "Optional description",
+            leadingIcon = Icons.Filled.Description,
+            singleLine = false,
+            maxLines = 2,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FormSectionLabel(title = strings.dueDate)
+            FormDateSelectorRow(
+                selectedDateMillis = dueDateMillis,
+                onSelectDate = { dueDateMillis = it },
+                onOpenDatePicker = { showDatePicker = true },
+                futureMode = true
+            )
+        }
+
+        FormFieldGroupCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(strings.enableReminder, style = MaterialTheme.typography.titleSmall)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Notifications,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column {
+                        Text(strings.enableReminder, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (isBn) "নির্দিষ্ট সময় পর নোটিফিকেশন পাঠাবে" else "Send a notification alert",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 Switch(
                     checked = enableReminder,
                     onCheckedChange = { checked ->
@@ -1815,9 +1976,10 @@ fun AddTaskSheet(
             }
 
             if (enableReminder) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 3, 24).forEach { hours ->
-                        val chipLabel = if (language == AppLanguage.BANGLA) {
+                        val chipLabel = if (isBn) {
                             "+${CurrencyFormatter.toLocalizedDigits(hours.toString(), numerals)} ঘণ্টা"
                         } else {
                             "+${hours}h"
@@ -1825,39 +1987,16 @@ fun AddTaskSheet(
                         FilterChip(
                             selected = reminderOffsetHours == hours,
                             onClick = { reminderOffsetHours = hours },
-                            label = { Text(chipLabel) }
+                            leadingIcon = { Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                            label = { Text(chipLabel, fontWeight = FontWeight.SemiBold) },
+                            shape = RoundedCornerShape(12.dp)
                         )
                     }
                 }
             }
-
-            errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-
-            Button(
-                onClick = {
-                    if (title.isBlank()) {
-                        errorMsg = strings.requiredFieldError
-                        return@Button
-                    }
-                    val now = System.currentTimeMillis()
-                    val reminderTime = if (enableReminder) now + reminderOffsetHours * 3_600_000L else null
-                    onSave(
-                        title,
-                        description,
-                        taskType,
-                        dueDateMillis,
-                        reminderTime
-                    )
-                },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("save_task_button")
-            ) { Text(strings.save, fontWeight = FontWeight.Bold) }
-
-            Spacer(Modifier.height(18.dp))
         }
+
+        FormErrorBanner(message = errorMsg)
     }
 
     if (showDatePicker) {

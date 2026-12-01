@@ -117,7 +117,17 @@ import com.example.domain.accounting.BudgetStatus
 import com.example.domain.accounting.LedgerTransactionType
 import com.example.infrastructure.ReportExportPayload
 import com.example.infrastructure.ReportExporter
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import com.example.presentation.components.EmptyState
+import com.example.presentation.components.FormErrorBanner
+import com.example.presentation.components.FormModalSheet
+import com.example.presentation.components.FormPrimaryButton
+import com.example.presentation.components.FormSectionLabel
+import com.example.presentation.components.HeroAmountInputCard
 import com.example.presentation.components.IncomeExpenseCard
 import com.example.presentation.components.PremiumHeader
 import com.example.presentation.components.PremiumPageTitleRow
@@ -1664,6 +1674,7 @@ private fun QuickReportPastelTile(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SetBudgetDialog(
     isOverall: Boolean,
@@ -1673,64 +1684,79 @@ private fun SetBudgetDialog(
 ) {
     val strings = LocalAppStrings.current
     val language = LocalLanguage.current
+    val finance = LocalFinanceColors.current
+    val focusManager = LocalFocusManager.current
+    val isBn = language == AppLanguage.BANGLA
+
     var amountText by remember { mutableStateOf("") }
     var selectedCategoryId by remember { mutableStateOf(expenseCategories.firstOrNull()?.id) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (isOverall) strings.setMonthlyBudget else strings.setCategoryBudget,
-                fontWeight = FontWeight.Bold
-            )
+    FormModalSheet(
+        title = if (isOverall) strings.setMonthlyBudget else strings.setCategoryBudget,
+        subtitle = if (isOverall) {
+            if (isBn) "এই মাসের মোট খরচের সর্বোচ্চ সীমা নির্ধারণ করুন" else "Set your overall monthly spending limit"
+        } else {
+            if (isBn) "নির্দিষ্ট ক্যাটাগরির জন্য মাসিক বাজেট দিন" else "Set a monthly cap for a specific category"
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!isOverall) {
-                    LazyColumn(modifier = Modifier.height(148.dp)) {
-                        items(expenseCategories, key = { it.id }) { cat ->
-                            val label = if (language == AppLanguage.BANGLA) cat.nameBn else cat.nameEn
-                            FilterChip(
-                                selected = selectedCategoryId == cat.id,
-                                onClick = { selectedCategoryId = cat.id },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it; errorMsg = null },
-                    label = { Text(strings.amount) },
-                    prefix = { Text("৳ ", fontWeight = FontWeight.Bold) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                errorMsg?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = {
-            Button(
+        headerIcon = if (isOverall) Icons.Filled.BarChart else Icons.Filled.Category,
+        accentColor = MaterialTheme.colorScheme.primary,
+        accentContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        onDismiss = onDismiss,
+        footer = {
+            FormPrimaryButton(
+                text = strings.save,
+                icon = Icons.Filled.Check,
                 onClick = {
                     val poisha = CurrencyFormatter.parseTakaToPoisha(amountText)
                     if (poisha == null || poisha <= 0L) {
                         errorMsg = strings.invalidAmountError
-                        return@Button
+                        return@FormPrimaryButton
                     }
                     onSave(if (isOverall) null else selectedCategoryId, poisha)
-                },
-                shape = RoundedCornerShape(12.dp)
-            ) { Text(strings.save) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(strings.cancel) }
+                }
+            )
         }
-    )
+    ) {
+        if (!isOverall && expenseCategories.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FormSectionLabel(title = strings.category, icon = Icons.Filled.Category)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    expenseCategories.forEach { cat ->
+                        val selected = selectedCategoryId == cat.id
+                        val label = if (isBn) cat.nameBn else cat.nameEn
+                        FilterChip(
+                            selected = selected,
+                            onClick = { selectedCategoryId = cat.id },
+                            leadingIcon = {
+                                Icon(iconForKey(cat.iconKey), contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        HeroAmountInputCard(
+            label = strings.amount,
+            value = amountText,
+            onValueChange = { amountText = it; errorMsg = null },
+            accentColor = finance.income,
+            accentContainerColor = finance.incomeContainer,
+            accentBorderColor = finance.incomeBorder,
+            isError = errorMsg != null,
+            imeAction = ImeAction.Done,
+            onImeAction = { focusManager.clearFocus() },
+            presets = remember { listOf(1000L, 2000L, 5000L, 10000L, 20000L) }
+        )
+
+        FormErrorBanner(message = errorMsg)
+    }
 }
 
 enum class ReportPeriod { DAILY, WEEKLY, MONTHLY, YEARLY }

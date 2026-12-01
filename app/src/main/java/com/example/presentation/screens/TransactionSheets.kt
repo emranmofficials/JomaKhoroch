@@ -1,31 +1,33 @@
 package com.example.presentation.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.HistoryEdu
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,20 +35,14 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -55,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
@@ -70,12 +67,21 @@ import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalLanguage
 import com.example.core.localization.LocalNumeralStyle
 import com.example.core.util.CurrencyFormatter
-import com.example.core.util.DateUtils
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.LedgerTransactionEntity
 import com.example.data.local.entity.TransactionItemEntity
 import com.example.domain.accounting.LedgerTransactionType
+import com.example.presentation.components.FormDateSelectorRow
+import com.example.presentation.components.FormDestructiveOutlinedButton
+import com.example.presentation.components.FormErrorBanner
+import com.example.presentation.components.FormFieldGroupCard
+import com.example.presentation.components.FormModalSheet
+import com.example.presentation.components.FormPrimaryButton
+import com.example.presentation.components.FormSectionLabel
+import com.example.presentation.components.FormSegmentedTwoWayToggle
+import com.example.presentation.components.HeroAmountInputCard
 import com.example.presentation.components.PaymentMethodSelector
+import com.example.presentation.components.StyledFormTextField
 import com.example.presentation.components.iconForKey
 import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.PlusJakartaSansFont
@@ -99,7 +105,6 @@ fun IncomeExpenseEntrySheet(
 ) {
     val strings = LocalAppStrings.current
     val language = LocalLanguage.current
-    val numerals = LocalNumeralStyle.current
     val finance = LocalFinanceColors.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
@@ -109,9 +114,7 @@ fun IncomeExpenseEntrySheet(
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
     var paymentMethod by remember { mutableStateOf("CASH") }
-    val todayMillis = remember { System.currentTimeMillis() }
-    val yesterdayMillis = remember(todayMillis) { todayMillis - 86_400_000L }
-    var dateMillis by remember { mutableLongStateOf(todayMillis) }
+    var dateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -125,212 +128,177 @@ fun IncomeExpenseEntrySheet(
 
     val isIncome = selectedType == LedgerTransactionType.INCOME
     val accentColor = if (isIncome) finance.income else finance.expense
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val accentContainer = if (isIncome) finance.incomeContainer else finance.expenseContainer
+    val accentBorder = if (isIncome) finance.incomeBorder else finance.expenseBorder
+    val ctaBg = if (finance.isDark) {
+        if (isIncome) Color(0xFF137A4D) else Color(0xFFC43434)
+    } else accentColor
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-        containerColor = MaterialTheme.colorScheme.surface
+    FormModalSheet(
+        title = if (isIncome) strings.addIncome else strings.addExpense,
+        subtitle = if (isIncome) {
+            if (isBn) "নতুন আয়ের হিসাব খাতায় যোগ করুন" else "Record a new income entry"
+        } else {
+            if (isBn) "নতুন খরচের হিসাব খাতায় যোগ করুন" else "Record a new expense entry"
+        },
+        headerIcon = if (isIncome) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward,
+        accentColor = accentColor,
+        accentContainerColor = accentContainer,
+        onDismiss = onDismiss,
+        footer = {
+            FormPrimaryButton(
+                text = strings.save,
+                icon = Icons.Filled.Check,
+                containerColor = ctaBg,
+                contentColor = Color.White,
+                modifier = Modifier.testTag("tx_save_button"),
+                onClick = {
+                    val poisha = CurrencyFormatter.parseTakaToPoisha(amountText)
+                    if (poisha == null || poisha <= 0L) {
+                        errorText = strings.invalidAmountError
+                        return@FormPrimaryButton
+                    }
+                    onSave(selectedType, poisha, selectedCategoryId, paymentMethod, noteText.trim(), dateMillis)
+                }
+            )
+        }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = if (isIncome) strings.addIncome else strings.addExpense,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+        FormSegmentedTwoWayToggle(
+            leftLabel = strings.expenseLabel,
+            rightLabel = strings.incomeLabel,
+            leftIcon = Icons.Filled.ArrowUpward,
+            rightIcon = Icons.Filled.ArrowDownward,
+            isLeftSelected = !isIncome,
+            onSelectLeft = { selectedType = LedgerTransactionType.EXPENSE },
+            onSelectRight = { selectedType = LedgerTransactionType.INCOME },
+            leftActiveColor = if (finance.isDark) Color(0xFFC43434) else finance.expense,
+            leftActiveContentColor = Color.White,
+            rightActiveColor = if (finance.isDark) Color(0xFF137A4D) else finance.income,
+            rightActiveContentColor = Color.White
+        )
 
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = selectedType == LedgerTransactionType.EXPENSE,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        selectedType = LedgerTransactionType.EXPENSE
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2)
-                ) { Text(strings.expenseLabel) }
-                SegmentedButton(
-                    selected = selectedType == LedgerTransactionType.INCOME,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        selectedType = LedgerTransactionType.INCOME
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2)
-                ) { Text(strings.incomeLabel) }
-            }
+        HeroAmountInputCard(
+            label = strings.amount,
+            value = amountText,
+            onValueChange = {
+                amountText = it
+                errorText = null
+            },
+            accentColor = accentColor,
+            accentContainerColor = accentContainer,
+            accentBorderColor = accentBorder,
+            isError = errorText != null,
+            inputTestTag = "tx_amount_input",
+            presets = remember { listOf(100L, 500L, 1000L, 2000L, 5000L) }
+        )
 
-            OutlinedTextField(
-                value = amountText,
-                onValueChange = {
-                    amountText = it
-                    errorText = null
-                },
-                label = { Text(strings.amount) },
-                prefix = { Text("৳ ", fontWeight = FontWeight.Bold, color = accentColor) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Next
-                ),
-                isError = errorText != null,
-                supportingText = errorText?.let { err -> { Text(err) } },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("tx_amount_input")
-            )
+        FormErrorBanner(message = errorText)
 
-            // 1-tap quick amount preset chips for ultra-fast entry
-            val amountPresets = remember { listOf(100L, 500L, 1000L, 2000L, 5000L) }
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 2.dp)
-            ) {
-                items(amountPresets, key = { it }) { preset ->
-                    val label = "+৳${CurrencyFormatter.toLocalizedDigits(preset.toString(), numerals)}"
+        // Category Selection
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FormSectionLabel(
+                title = strings.category,
+                icon = Icons.Filled.Category,
+                trailing = {
                     Surface(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            val currentTaka = (CurrencyFormatter.parseTakaToPoisha(amountText) ?: 0L) / 100L
-                            amountText = (currentTaka + preset).toString()
-                            errorText = null
-                        },
+                        onClick = { showAddCategoryDialog = true },
                         shape = RoundedCornerShape(50),
-                        color = if (isIncome) finance.incomeContainer else finance.expenseContainer,
-                        border = BorderStroke(1.dp, if (isIncome) finance.incomeBorder else finance.expenseBorder)
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = PlusJakartaSansFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = accentColor,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = strings.addCustomCategory,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
-            }
-
-            // Category chips (one-tap selection for <10-second flow)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.category, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                TextButton(onClick = { showAddCategoryDialog = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(strings.addCustomCategory)
-                }
-            }
+            )
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 filteredCategories.forEach { cat ->
-                    val label = if (language == AppLanguage.BANGLA) cat.nameBn else cat.nameEn
+                    val selected = selectedCategoryId == cat.id
+                    val label = if (isBn) cat.nameBn else cat.nameEn
                     FilterChip(
-                        selected = selectedCategoryId == cat.id,
+                        selected = selected,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             selectedCategoryId = cat.id
                         },
-                        label = { Text(label) },
+                        label = {
+                            Text(
+                                text = label,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
                         leadingIcon = {
-                            Icon(iconForKey(cat.iconKey), contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
+                            Icon(
+                                imageVector = iconForKey(cat.iconKey),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = accentContainer,
+                            selectedLabelColor = accentColor,
+                            selectedLeadingIconColor = accentColor
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            selectedBorderColor = accentBorder,
+                            selectedBorderWidth = 1.2.dp
+                        )
                     )
                 }
             }
-
-            Text(strings.paymentMethod, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            PaymentMethodSelector(selected = paymentMethod, onSelect = { paymentMethod = it })
-
-            // 1-tap Today / Yesterday / Pick Date quick row
-            val isToday = DateUtils.isSameDay(dateMillis, todayMillis)
-            val isYesterday = DateUtils.isSameDay(dateMillis, yesterdayMillis)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilterChip(
-                    selected = isToday,
-                    onClick = { dateMillis = todayMillis },
-                    label = { Text(if (isBn) "আজ" else "Today") }
-                )
-                FilterChip(
-                    selected = isYesterday,
-                    onClick = { dateMillis = yesterdayMillis },
-                    label = { Text(if (isBn) "গতকাল" else "Yesterday") }
-                )
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = DateUtils.formatDate(dateMillis, language, numerals),
-                        maxLines = 1
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = noteText,
-                onValueChange = { noteText = it },
-                label = { Text(strings.description) },
-                singleLine = false,
-                maxLines = 3,
-                shape = RoundedCornerShape(14.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("tx_note_input")
-            )
-
-            Button(
-                onClick = {
-                    val poisha = CurrencyFormatter.parseTakaToPoisha(amountText)
-                    if (poisha == null || poisha <= 0L) {
-                        errorText = strings.invalidAmountError
-                        return@Button
-                    }
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onSave(selectedType, poisha, selectedCategoryId, paymentMethod, noteText, dateMillis)
-                },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (finance.isDark) {
-                        if (selectedType == LedgerTransactionType.INCOME) Color(0xFF137A4D) else Color(0xFFC43434)
-                    } else accentColor,
-                    contentColor = Color.White
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("tx_save_button")
-            ) {
-                Text(strings.save, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(Modifier.height(12.dp))
         }
+
+        // Payment Method
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FormSectionLabel(title = strings.paymentMethod)
+            PaymentMethodSelector(selected = paymentMethod, onSelect = { paymentMethod = it })
+        }
+
+        // Date Picker Row
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FormSectionLabel(title = strings.date)
+            FormDateSelectorRow(
+                selectedDateMillis = dateMillis,
+                onSelectDate = { picked -> if (picked != null) dateMillis = picked },
+                onOpenDatePicker = { showDatePicker = true }
+            )
+        }
+
+        // Note Input
+        StyledFormTextField(
+            value = noteText,
+            onValueChange = { noteText = it },
+            label = strings.description,
+            placeholder = if (isBn) "যেকোনো নোট বা বিবরণ লিখুন (ঐচ্ছিক)" else "Add a short note (optional)",
+            leadingIcon = Icons.Filled.Description,
+            singleLine = false,
+            maxLines = 3,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            modifier = Modifier.testTag("tx_note_input")
+        )
     }
 
     if (showDatePicker) {
@@ -370,34 +338,78 @@ fun AddCategoryDialog(
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val finance = LocalFinanceColors.current
+    val focusManager = LocalFocusManager.current
     val isBn = LocalLanguage.current == AppLanguage.BANGLA
+    val isIncome = type == "INCOME"
+    val accent = if (isIncome) finance.income else finance.expense
+    val accentBg = if (isIncome) finance.incomeContainer else finance.expenseContainer
+
     var nameBn by remember { mutableStateOf("") }
     var nameEn by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.addCustomCategory) },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        icon = {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(accentBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Category,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        },
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(strings.addCustomCategory, fontWeight = FontWeight.Bold)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = accentBg
+                ) {
+                    Text(
+                        text = if (isIncome) strings.incomeLabel else strings.expenseLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                StyledFormTextField(
                     value = nameBn,
                     onValueChange = { nameBn = it },
-                    label = { Text(if (isBn) "বাংলা নাম" else "Bangla Name") },
-                    singleLine = true
+                    label = if (isBn) "বাংলা নাম" else "Bangla Name",
+                    leadingIcon = Icons.Filled.Translate,
+                    imeAction = ImeAction.Next
                 )
-                OutlinedTextField(
+                StyledFormTextField(
                     value = nameEn,
                     onValueChange = { nameEn = it },
-                    label = { Text(if (isBn) "ইংরেজি নাম" else "English Name") },
-                    singleLine = true
+                    label = if (isBn) "ইংরেজি নাম" else "English Name",
+                    leadingIcon = Icons.Filled.Category,
+                    imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
                 )
             }
         },
         confirmButton = {
             Button(
                 enabled = nameBn.isNotBlank() || nameEn.isNotBlank(),
-                onClick = { onConfirm(nameBn, nameEn) }
-            ) { Text(strings.save) }
+                shape = RoundedCornerShape(12.dp),
+                onClick = { onConfirm(nameBn.trim(), nameEn.trim()) }
+            ) { Text(strings.save, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(strings.cancel) }
@@ -426,8 +438,15 @@ fun TransactionDetailEditSheet(
     val strings = LocalAppStrings.current
     val language = LocalLanguage.current
     val numerals = LocalNumeralStyle.current
+    val finance = LocalFinanceColors.current
+    val focusManager = LocalFocusManager.current
+    val isBn = language == AppLanguage.BANGLA
+
     val lineItems by itemsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val txType = LedgerTransactionType.valueOf(tx.type)
+    val isIncomeLike = txType == LedgerTransactionType.INCOME || txType == LedgerTransactionType.LENDING_REPAYMENT
+    val accent = if (isIncomeLike) finance.income else if (txType == LedgerTransactionType.SHOP_PURCHASE) finance.payable else finance.expense
+    val accentBg = if (isIncomeLike) finance.incomeContainer else if (txType == LedgerTransactionType.SHOP_PURCHASE) finance.payableContainer else finance.expenseContainer
 
     var totalText by remember { mutableStateOf(CurrencyFormatter.poishaToPlainInput(tx.totalAmountPoisha)) }
     var paidText by remember { mutableStateOf(CurrencyFormatter.poishaToPlainInput(tx.paidAmountPoisha)) }
@@ -448,129 +467,32 @@ fun TransactionDetailEditSheet(
         }
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val parsedTotal = CurrencyFormatter.parseTakaToPoisha(totalText) ?: 0L
+    val parsedPaid = CurrencyFormatter.parseTakaToPoisha(paidText.ifBlank { "0" }) ?: 0L
+    val computedDue = (parsedTotal - parsedPaid).coerceAtLeast(0L)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(strings.editTransaction, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-
-            OutlinedButton(
-                onClick = { showDatePicker = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Filled.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("${strings.date}: ${DateUtils.formatDate(selectedDateMillis, language, numerals)}")
-            }
-
-            if (lineItems.isNotEmpty()) {
-                HorizontalDivider()
-                Text(strings.itemEntry, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                lineItems.forEach { item ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "${item.productName} (${CurrencyFormatter.formatQuantityMillis(item.quantityMillis, numerals)} ${item.unit})",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = CurrencyFormatter.formatPoisha(item.lineTotalPoisha, numerals),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = PlusJakartaSansFont, fontWeight = FontWeight.SemiBold)
-                        )
-                    }
-                }
-                HorizontalDivider()
-            }
-
-            OutlinedTextField(
-                value = totalText,
-                onValueChange = { totalText = it; errorMsg = null },
-                label = { Text(if (txType == LedgerTransactionType.SHOP_PURCHASE) strings.totalPrice else strings.amount) },
-                prefix = { Text("৳ ") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (txType == LedgerTransactionType.SHOP_PURCHASE) {
-                OutlinedTextField(
-                    value = paidText,
-                    onValueChange = { paidText = it; errorMsg = null },
-                    label = { Text(strings.paidAmount) },
-                    prefix = { Text("৳ ") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            if (matchingCategories.isNotEmpty()) {
-                Text(strings.category, style = MaterialTheme.typography.titleSmall)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    matchingCategories.forEach { cat ->
-                        val label = if (language == AppLanguage.BANGLA) cat.nameBn else cat.nameEn
-                        FilterChip(
-                            selected = selectedCategoryId == cat.id,
-                            onClick = { selectedCategoryId = cat.id },
-                            label = { Text(label) }
-                        )
-                    }
-                }
-            }
-
-            PaymentMethodSelector(selected = paymentMethod, onSelect = { paymentMethod = it })
-
-            OutlinedTextField(
-                value = noteText,
-                onValueChange = { noteText = it },
-                label = { Text(strings.description) },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = reasonText,
-                onValueChange = { reasonText = it },
-                label = { Text(strings.correctionReason) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (errorMsg != null) {
-                Text(errorMsg!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-
+    FormModalSheet(
+        title = strings.editTransaction,
+        subtitle = if (isBn) "হিসাব সংশোধন বা মুছে ফেলুন" else "Modify or delete this record",
+        headerIcon = Icons.Filled.Edit,
+        accentColor = accent,
+        accentContainerColor = accentBg,
+        onDismiss = onDismiss,
+        footer = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                FormDestructiveOutlinedButton(
+                    text = strings.delete,
+                    icon = Icons.Filled.Delete,
                     onClick = { confirmDelete = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.delete)
-                }
-                Button(
+                    modifier = Modifier.weight(0.9f)
+                )
+                FormPrimaryButton(
+                    text = strings.save,
+                    icon = Icons.Filled.Check,
+                    modifier = Modifier.weight(1.3f),
                     onClick = {
                         val total = CurrencyFormatter.parseTakaToPoisha(totalText)
                         val paid = if (txType == LedgerTransactionType.SHOP_PURCHASE) {
@@ -578,21 +500,148 @@ fun TransactionDetailEditSheet(
                         } else total
                         if (total == null || total <= 0L || paid == null || paid < 0L) {
                             errorMsg = strings.invalidAmountError
-                            return@Button
+                            return@FormPrimaryButton
                         }
                         if (txType == LedgerTransactionType.SHOP_PURCHASE && paid > total) {
                             errorMsg = strings.paidExceedsTotalError
-                            return@Button
+                            return@FormPrimaryButton
                         }
-                        onUpdate(total, paid, noteText, selectedCategoryId, paymentMethod, selectedDateMillis, reasonText)
-                    },
-                    modifier = Modifier.weight(1f)
+                        onUpdate(total, paid, noteText.trim(), selectedCategoryId, paymentMethod, selectedDateMillis, reasonText.trim())
+                    }
+                )
+            }
+        }
+    ) {
+        HeroAmountInputCard(
+            label = if (txType == LedgerTransactionType.SHOP_PURCHASE) strings.totalPrice else strings.amount,
+            value = totalText,
+            onValueChange = { totalText = it; errorMsg = null },
+            accentColor = accent,
+            accentContainerColor = accentBg,
+            isError = errorMsg != null
+        )
+
+        if (txType == LedgerTransactionType.SHOP_PURCHASE) {
+            FormFieldGroupCard {
+                StyledFormTextField(
+                    value = paidText,
+                    onValueChange = { paidText = it; errorMsg = null },
+                    label = strings.paidAmount,
+                    prefixText = "৳ ",
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Next
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(strings.save)
+                    Text(
+                        text = strings.remainingDue,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = CurrencyFormatter.formatPoisha(computedDue, numerals),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = PlusJakartaSansFont,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (computedDue > 0L) finance.payable else finance.income
+                    )
                 }
             }
-            Spacer(Modifier.height(18.dp))
         }
+
+        if (lineItems.isNotEmpty()) {
+            FormFieldGroupCard {
+                FormSectionLabel(title = strings.itemEntry, icon = Icons.Filled.ReceiptLong)
+                lineItems.forEachIndexed { idx, item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${item.productName} (${CurrencyFormatter.formatQuantityMillis(item.quantityMillis, numerals)} ${item.unit})",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatPoisha(item.lineTotalPoisha, numerals),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = PlusJakartaSansFont,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    if (idx < lineItems.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FormSectionLabel(title = strings.date)
+            FormDateSelectorRow(
+                selectedDateMillis = selectedDateMillis,
+                onSelectDate = { picked -> if (picked != null) selectedDateMillis = picked },
+                onOpenDatePicker = { showDatePicker = true }
+            )
+        }
+
+        if (matchingCategories.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FormSectionLabel(title = strings.category, icon = Icons.Filled.Category)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    matchingCategories.forEach { cat ->
+                        val selected = selectedCategoryId == cat.id
+                        val label = if (isBn) cat.nameBn else cat.nameEn
+                        FilterChip(
+                            selected = selected,
+                            onClick = { selectedCategoryId = cat.id },
+                            label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                            leadingIcon = {
+                                Icon(iconForKey(cat.iconKey), contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FormSectionLabel(title = strings.paymentMethod)
+            PaymentMethodSelector(selected = paymentMethod, onSelect = { paymentMethod = it })
+        }
+
+        StyledFormTextField(
+            value = noteText,
+            onValueChange = { noteText = it },
+            label = strings.description,
+            leadingIcon = Icons.Filled.Description,
+            singleLine = false,
+            maxLines = 3,
+            imeAction = ImeAction.Next
+        )
+
+        StyledFormTextField(
+            value = reasonText,
+            onValueChange = { reasonText = it },
+            label = strings.correctionReason,
+            placeholder = if (isBn) "সংশোধনের কারণ (ঐচ্ছিক)" else "Reason for edit (optional)",
+            leadingIcon = Icons.Filled.HistoryEdu,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+        )
+
+        FormErrorBanner(message = errorMsg)
     }
 
     if (showDatePicker) {
@@ -614,16 +663,46 @@ fun TransactionDetailEditSheet(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(strings.deleteTransaction) },
-            text = { Text(strings.correctionReason) },
+            shape = RoundedCornerShape(24.dp),
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.errorContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WarningAmber,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            },
+            title = { Text(strings.deleteTransaction, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = if (isBn) {
+                        "আপনি কি নিশ্চিতভাবে এই লেনদেনটি মুছে ফেলতে চান? এটি আপনার ব্যালেন্স আপডেট করবে।"
+                    } else {
+                        "Are you sure you want to delete this transaction? Your balance will be updated."
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
             confirmButton = {
                 Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
                     onClick = {
                         confirmDelete = false
                         onDelete(reasonText.ifBlank { "Deleted by user" })
                     }
-                ) { Text(strings.delete) }
+                ) { Text(strings.delete, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text(strings.cancel) }

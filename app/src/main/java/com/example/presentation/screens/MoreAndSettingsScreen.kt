@@ -123,11 +123,28 @@ import com.example.core.util.DateUtils
 import com.example.infrastructure.BackupExportResult
 import com.example.infrastructure.BackupPreview
 import com.example.infrastructure.PinSecurityManager
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.BusinessCenter
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import com.example.presentation.components.ConfigureUpdateRepoDialog
 import com.example.presentation.components.EmptyState
+import com.example.presentation.components.FormErrorBanner
+import com.example.presentation.components.FormFieldGroupCard
+import com.example.presentation.components.FormModalSheet
+import com.example.presentation.components.FormPrimaryButton
+import com.example.presentation.components.FormSectionLabel
+import com.example.presentation.components.FormSegmentedTwoWayToggle
+import com.example.presentation.components.HeroAmountInputCard
 import com.example.presentation.components.PremiumHeader
 import com.example.presentation.components.PremiumPageTitleRow
 import com.example.presentation.components.PremiumSectionBanner
+import com.example.presentation.components.StyledFormTextField
+import com.example.presentation.components.iconForKey
 import com.example.presentation.state.JomaKhorochUiState
 import com.example.presentation.state.SyncStatus
 import com.example.ui.theme.DarkGreen
@@ -1978,77 +1995,76 @@ private fun EditProfileDialog(
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val focusManager = LocalFocusManager.current
     val isBn = LocalLanguage.current == AppLanguage.BANGLA
     var name by remember(currentName) { mutableStateOf(currentName) }
     var business by remember(currentBusiness) { mutableStateOf(currentBusiness) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (isBn) "প্রোফাইল সম্পাদনা" else "Edit Profile",
-                fontWeight = FontWeight.Bold
+    FormModalSheet(
+        title = if (isBn) "প্রোফাইল সম্পাদনা" else "Edit Profile",
+        subtitle = if (isBn) "আপনার নাম, পরিচিতি ও প্রোফাইল ছবি আপডেট করুন" else "Update your name, business label & photo",
+        headerIcon = Icons.Filled.Person,
+        onDismiss = onDismiss,
+        footer = {
+            FormPrimaryButton(
+                text = strings.save,
+                icon = Icons.Filled.Check,
+                onClick = { onSave(name.trim(), business.trim()) }
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(if (isBn) "আপনার নাম" else "Your Name") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = business,
-                    onValueChange = { business = it },
-                    label = { Text(if (isBn) "প্রতিষ্ঠান / পরিচিতি (ঐচ্ছিক)" else "Business / Subtitle (Optional)") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        }
+    ) {
+        FormFieldGroupCard {
+            StyledFormTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = if (isBn) "আপনার নাম" else "Your Name",
+                leadingIcon = Icons.Filled.Person,
+                imeAction = ImeAction.Next
+            )
+            StyledFormTextField(
+                value = business,
+                onValueChange = { business = it },
+                label = if (isBn) "প্রতিষ্ঠান / পরিচিতি (ঐচ্ছিক)" else "Business / Subtitle (Optional)",
+                leadingIcon = Icons.Filled.BusinessCenter,
+                imeAction = ImeAction.Done,
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+            )
+        }
+
+        FormFieldGroupCard {
+            FormSectionLabel(
+                title = if (isBn) "প্রোফাইল ছবি" else "Profile Photo",
+                icon = Icons.Filled.PhotoCamera
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = onPickPhoto,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
+                    Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isBn) "ছবি বাছুন" else "Pick Photo", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                if (hasPhoto) {
                     OutlinedButton(
-                        onClick = onPickPhoto,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        onClick = onRemovePhoto,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
-                        Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (isBn) "ছবি বাছুন" else "Pick Photo", maxLines = 1)
-                    }
-                    if (hasPhoto) {
-                        TextButton(
-                            onClick = onRemovePhoto,
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Text(if (isBn) "ছবি মুছুন" else "Remove")
-                        }
+                        Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isBn) "মুছুন" else "Remove", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(name, business) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(strings.save)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(strings.cancel)
-            }
         }
-    )
+    }
 }
 
 @Composable
@@ -2057,49 +2073,85 @@ private fun SetupPinDialog(
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val focusManager = LocalFocusManager.current
+    val isBn = LocalLanguage.current == AppLanguage.BANGLA
     var pin1 by remember { mutableStateOf("") }
     var pin2 by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(strings.setPinTitle, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = pin1,
-                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) pin1 = it; errorMsg = null },
-                    label = { Text(strings.setPinTitle) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
-                )
-                OutlinedTextField(
-                    value = pin2,
-                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) pin2 = it; errorMsg = null },
-                    label = { Text(strings.confirmPinTitle) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
-                )
-                errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                if (pin1.length != 4) {
-                    errorMsg = "4 digits required"
-                } else if (pin1 != pin2) {
-                    errorMsg = strings.wrongPin
-                } else {
-                    onConfirm(pin1)
+    FormModalSheet(
+        title = strings.setPinTitle,
+        subtitle = if (isBn) "অ্যাপ সুরক্ষিত রাখতে ৪ ডিজিটের গোপন পিন দিন" else "Create a 4-digit PIN to protect your ledger",
+        headerIcon = Icons.Filled.Lock,
+        onDismiss = onDismiss,
+        footer = {
+            FormPrimaryButton(
+                text = strings.save,
+                icon = Icons.Filled.Check,
+                onClick = {
+                    if (pin1.length != 4) {
+                        errorMsg = if (isBn) "কমপক্ষে ৪ ডিজিটের পিন দিন" else "4 digits required"
+                    } else if (pin1 != pin2) {
+                        errorMsg = strings.wrongPin
+                    } else {
+                        onConfirm(pin1)
+                    }
                 }
-            }) { Text(strings.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } }
-    )
+            )
+        }
+    ) {
+        // Live 4-dot visual PIN indicator
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)
+        ) {
+            repeat(4) { idx ->
+                val filled = idx < pin1.length
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (filled) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
+                        .border(
+                            width = 1.5.dp,
+                            color = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            shape = CircleShape
+                        )
+                )
+            }
+        }
+
+        FormFieldGroupCard {
+            StyledFormTextField(
+                value = pin1,
+                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) pin1 = it; errorMsg = null },
+                label = strings.setPinTitle,
+                leadingIcon = Icons.Filled.Lock,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardType = KeyboardType.NumberPassword,
+                imeAction = ImeAction.Next,
+                isError = errorMsg != null && pin1.length != 4
+            )
+            StyledFormTextField(
+                value = pin2,
+                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) pin2 = it; errorMsg = null },
+                label = strings.confirmPinTitle,
+                leadingIcon = Icons.Filled.Shield,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardType = KeyboardType.NumberPassword,
+                imeAction = ImeAction.Done,
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                isError = errorMsg != null && pin1.length == 4 && pin1 != pin2
+            )
+        }
+
+        FormErrorBanner(message = errorMsg)
+    }
 }
 
 @Composable
@@ -2109,38 +2161,50 @@ fun OpeningBalanceDialog(
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val finance = LocalFinanceColors.current
+    val focusManager = LocalFocusManager.current
+    val isBn = LocalLanguage.current == AppLanguage.BANGLA
+
     var text by remember { mutableStateOf(CurrencyFormatter.poishaToPlainInput(currentPoisha)) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(strings.openingBalance, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it; errorMsg = null },
-                    label = { Text("${strings.openingBalance} (৳)") },
-                    prefix = { Text("৳ ", fontWeight = FontWeight.Bold) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
-                )
-                errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val poisha = if (text.isBlank()) 0L else CurrencyFormatter.parseTakaToPoisha(text)
-                if (poisha == null || poisha < 0L) {
-                    errorMsg = strings.invalidAmountError
-                } else {
-                    onSave(poisha)
+    FormModalSheet(
+        title = strings.openingBalance,
+        subtitle = if (isBn) "সক্রিয় হিসাব খাতার প্রারম্ভিক ব্যালেন্স নির্ধারণ করুন" else "Set the starting balance for this book",
+        headerIcon = Icons.Filled.AccountBalanceWallet,
+        accentColor = finance.income,
+        accentContainerColor = finance.incomeContainer,
+        onDismiss = onDismiss,
+        footer = {
+            FormPrimaryButton(
+                text = strings.save,
+                icon = Icons.Filled.Check,
+                onClick = {
+                    val poisha = if (text.isBlank()) 0L else CurrencyFormatter.parseTakaToPoisha(text)
+                    if (poisha == null || poisha < 0L) {
+                        errorMsg = strings.invalidAmountError
+                    } else {
+                        onSave(poisha)
+                    }
                 }
-            }) { Text(strings.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } }
-    )
+            )
+        }
+    ) {
+        HeroAmountInputCard(
+            label = "${strings.openingBalance} (৳)",
+            value = text,
+            onValueChange = { text = it; errorMsg = null },
+            accentColor = finance.income,
+            accentContainerColor = finance.incomeContainer,
+            accentBorderColor = finance.incomeBorder,
+            isError = errorMsg != null,
+            imeAction = ImeAction.Done,
+            onImeAction = { focusManager.clearFocus() },
+            presets = remember { listOf(1000L, 5000L, 10000L, 25000L) }
+        )
+
+        FormErrorBanner(message = errorMsg)
+    }
 }
 
 @Composable
@@ -2152,53 +2216,128 @@ private fun ManageCategoriesDialog(
 ) {
     val strings = LocalAppStrings.current
     val language = LocalLanguage.current
-    var showAdd by remember { mutableStateOf(false) }
-    var addType by remember { mutableStateOf("EXPENSE") }
+    val numerals = LocalNumeralStyle.current
+    val finance = LocalFinanceColors.current
+    val isBn = language == AppLanguage.BANGLA
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(strings.categoriesManager, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { addType = "INCOME"; showAdd = true }, modifier = Modifier.weight(1f)) {
-                        Text("+ ${strings.incomeLabel}")
-                    }
-                    OutlinedButton(onClick = { addType = "EXPENSE"; showAdd = true }, modifier = Modifier.weight(1f)) {
-                        Text("+ ${strings.expenseLabel}")
-                    }
-                }
-                LazyColumn(modifier = Modifier.height(260.dp)) {
-                    items(categories, key = { it.id }) { cat ->
+    var showAdd by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf("EXPENSE") }
+    val filtered = remember(categories, selectedTab) {
+        categories.filter { it.type == selectedTab }
+    }
+    val isIncomeTab = selectedTab == "INCOME"
+    val accent = if (isIncomeTab) finance.income else finance.expense
+    val accentBg = if (isIncomeTab) finance.incomeContainer else finance.expenseContainer
+
+    FormModalSheet(
+        title = strings.categoriesManager,
+        subtitle = if (isBn) {
+            "মোট ${CurrencyFormatter.toLocalizedDigits(categories.size.toString(), numerals)} টি ক্যাটাগরি"
+        } else {
+            "${categories.size} categories total"
+        },
+        headerIcon = Icons.Filled.Category,
+        onDismiss = onDismiss,
+        scrollableBody = false,
+        footer = {
+            FormPrimaryButton(
+                text = "+ ${if (isIncomeTab) strings.incomeLabel else strings.expenseLabel} ${strings.category}",
+                icon = Icons.Filled.Add,
+                onClick = { showAdd = true }
+            )
+        }
+    ) {
+        FormSegmentedTwoWayToggle(
+            leftLabel = strings.expenseLabel,
+            rightLabel = strings.incomeLabel,
+            leftIcon = Icons.Filled.ArrowUpward,
+            rightIcon = Icons.Filled.ArrowDownward,
+            isLeftSelected = !isIncomeTab,
+            onSelectLeft = { selectedTab = "EXPENSE" },
+            onSelectRight = { selectedTab = "INCOME" },
+            leftActiveColor = if (finance.isDark) Color(0xFFC43434) else finance.expense,
+            leftActiveContentColor = Color.White,
+            rightActiveColor = if (finance.isDark) Color(0xFF137A4D) else finance.income,
+            rightActiveContentColor = Color.White
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(320.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(filtered, key = { it.id }) { cat ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Column {
-                                Text(if (language == AppLanguage.BANGLA) cat.nameBn else cat.nameEn, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text(cat.type, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(accentBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = iconForKey(cat.iconKey),
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
-                            if (!cat.isDefault) {
-                                IconButton(onClick = { onDelete(cat.id) }) {
-                                    Icon(Icons.Filled.DeleteOutline, contentDescription = strings.delete, modifier = Modifier.size(18.dp))
-                                }
+                            Column {
+                                Text(
+                                    text = if (isBn) cat.nameBn else cat.nameEn,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (cat.type == "INCOME") strings.incomeLabel else strings.expenseLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accent
+                                )
+                            }
+                        }
+                        if (!cat.isDefault) {
+                            IconButton(
+                                onClick = { onDelete(cat.id) },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    Icons.Filled.DeleteOutline,
+                                    contentDescription = strings.delete,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(19.dp)
+                                )
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(strings.close) } }
-    )
+        }
+    }
 
     if (showAdd) {
         AddCategoryDialog(
-            type = addType,
+            type = selectedTab,
             onConfirm = { bn, en ->
-                onAdd(bn, en, addType)
+                onAdd(bn, en, selectedTab)
                 showAdd = false
             },
             onDismiss = { showAdd = false }
