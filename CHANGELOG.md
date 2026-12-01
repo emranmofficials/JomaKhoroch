@@ -2,6 +2,25 @@
 
 All notable changes to **JomaKhoroch (জমাখরচ)** are documented in this file.
 
+## [1.5.6] - Automatic Update Sync, New Onboarding & Unified Sheets
+
+### Added
+- **Background Update Checks:** A new `AppUpdateBackgroundScheduler` checks the GitHub Releases endpoint every 12 hours with battery-friendly alarms and posts a system notification as soon as a new release is live — even while the app is closed. Checks respect notification and update-alert preferences plus connectivity state.
+- **Automatic In-App Update Prompt:** New releases detected in the background now open the update dialog automatically on next launch, with a smooth "what's new" flow.
+- **Redesigned Onboarding:** A standalone `OnboardingScreen` replaces the old splash-bound flow — horizontally paged Bengali intro slides, animated brand mark, and a skip/continue path into the app.
+- **Calligraphic Brand Typography:** Added Galada for the "জমাখরচ" wordmark (`displayLarge`) and Tiro Bangla for editorial headings, bundled as fonts so they render offline.
+- **Dual Daily Reminders:** Morning (9:00 AM) and evening (9:00 PM) accounting reminders can be scheduled independently, with localized notification copy and amount-aware messages.
+
+### Improved
+- **Unified Bottom Sheets:** All add/edit flows (transactions, shop dues, loans, budgets, settings) now share one `FormModalSheet` implementation, giving consistent headers, spacing, keyboard insets and drag behaviour across every screen.
+- **Notifications Inbox:** Reworked notifications screen with grouped entries and clearer update/reminder cards.
+- **Google Sign-In Resilience:** Clearer error handling when no matching account is available on the device, without crashing the auth screen.
+- **English App Name:** The English locale now shows the proper Bengali brand name "জমাখরচ".
+
+### Fixed
+- **Reminder Rescheduling:** Reminder alarms are now resynchronized after preference or language changes, preventing stale or duplicate notifications.
+- **Pin Lock Overlay & Premium Cards:** Minor layout and state fixes around the security overlay and upgrade components.
+
 ## [1.5.5] - Launcher Icon Fix
 
 ### Fixed
