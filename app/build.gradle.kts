@@ -77,6 +77,37 @@ android {
   }
 }
 
+abstract class SyncBrandDrawablesTask : DefaultTask() {
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.NAME_ONLY)
+  abstract val sourceFiles: ConfigurableFileCollection
+
+  @get:OutputDirectory
+  abstract val outputDir: DirectoryProperty
+
+  @TaskAction
+  fun copyAssets() {
+    val drawableDir = outputDir.get().dir("drawable").asFile
+    drawableDir.mkdirs()
+    sourceFiles.files.filter { it.exists() }.forEach { src ->
+      src.copyTo(drawableDir.resolve(src.name), overwrite = true)
+    }
+  }
+}
+
+androidComponents {
+  onVariants { variant ->
+    val capName = variant.name.replaceFirstChar { it.uppercaseChar() }
+    val syncTask = tasks.register<SyncBrandDrawablesTask>("sync${capName}BrandDrawables") {
+      sourceFiles.from(
+        rootProject.layout.projectDirectory.file("jomakhoroch_ic.png"),
+        rootProject.layout.projectDirectory.file("jomakhoroch_logo.png")
+      )
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(syncTask, SyncBrandDrawablesTask::outputDir)
+  }
+}
+
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
 // to match the convention used in Web projects.
 secrets {
