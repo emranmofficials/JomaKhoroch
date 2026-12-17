@@ -646,13 +646,13 @@ private fun AccountsKpiCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = if (highlighted) Color.White else accentColor,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(24.dp)
                 )
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -669,7 +669,7 @@ private fun AccountsKpiCard(
                         text = value,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = PlusJakartaSansFont,
-                            fontSize = 18.sp,
+                            fontSize = if (value.length > 12) 15.sp else 18.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         color = if (highlighted) Color.White else MaterialTheme.colorScheme.onSurface,
@@ -703,14 +703,14 @@ private fun AccountsKpiCard(
                     shape = CircleShape,
                     color = if (highlighted) WarmGold else accentColor.copy(alpha = if (finance.isDark) 0.25f else 0.16f),
                     border = if (highlighted) null else BorderStroke(1.2.dp, accentColor.copy(alpha = 0.65f)),
-                    modifier = Modifier.size(21.dp)
+                    modifier = Modifier.size(18.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
                             tint = if (highlighted) Color(0xFF073A2A) else accentColor,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                 }

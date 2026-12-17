@@ -214,11 +214,17 @@ fun BudgetsScreen(
     }
 
     val currentYm = remember { DateUtils.currentYearMonth() }
-    val monthPickerOptions = remember(currentYm, language, numerals) {
-        (1 downTo -11).map { offset ->
+    val monthPickerOptions = remember(currentYm, uiState.selectedBudgetMonth, language, numerals) {
+        val base = (1 downTo -11).map { offset ->
             val ym = DateUtils.shiftYearMonth(currentYm, offset)
             ym to DateUtils.formatMonthYear(ym, language, numerals)
         }
+        // Keep an older selected month selectable even outside the 12-month window.
+        if (base.any { it.first == uiState.selectedBudgetMonth }) base
+        else listOf(
+            uiState.selectedBudgetMonth to
+                DateUtils.formatMonthYear(uiState.selectedBudgetMonth, language, numerals)
+        ) + base
     }
 
     var showMonthDropdown by remember { mutableStateOf(false) }
@@ -820,6 +826,7 @@ private fun BudgetMiniKpiTile(
     modifier: Modifier = Modifier
 ) {
     val numerals = LocalNumeralStyle.current
+    val formattedAmount = CurrencyFormatter.formatPoisha(amountPoisha, numerals)
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
@@ -863,10 +870,10 @@ private fun BudgetMiniKpiTile(
                 textAlign = TextAlign.Center
             )
             Text(
-                text = CurrencyFormatter.formatPoisha(amountPoisha, numerals),
+                text = formattedAmount,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFamily = PlusJakartaSansFont,
-                    fontSize = 13.5.sp,
+                    fontSize = if (formattedAmount.length > 11) 11.5.sp else 13.5.sp,
                     fontWeight = FontWeight.Bold
                 ),
                 color = accent,

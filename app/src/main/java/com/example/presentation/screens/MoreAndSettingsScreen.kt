@@ -728,10 +728,24 @@ fun MoreScreen(
                         color = dividerColor
                     )
 
-                    // Row 2: Biometric Unlock with Switch
+                    // Row 2: Biometric Unlock with Switch (whole row toggles)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable {
+                                val targetChecked = !(isPinEnabled && uiState.preferences.biometricEnabled)
+                                if (!biometricSupported) {
+                                    onShowMessage(
+                                        if (isBn) "এই ডিভাইসে ফিঙ্গারপ্রিন্ট বা ফেস আনলক সাপোর্ট নেই"
+                                        else "Biometric hardware not available on this device"
+                                    )
+                                } else if (targetChecked && !isPinEnabled) {
+                                    pendingEnableBiometricAfterPin = true
+                                    showPinSetupDialog = true
+                                } else {
+                                    onSetBiometric(targetChecked)
+                                }
+                            }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -744,7 +758,7 @@ fun MoreScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Biometric Unlock",
+                                text = if (isBn) "বায়োমেট্রিক আনলক" else "Biometric Unlock",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
