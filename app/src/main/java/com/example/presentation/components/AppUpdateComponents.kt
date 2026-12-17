@@ -48,12 +48,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -63,7 +65,11 @@ import com.example.core.localization.AppLanguage
 import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalLanguage
 import com.example.core.localization.LocalNumeralStyle
+import com.example.core.util.CurrencyFormatter
 import com.example.core.util.DateUtils
+import com.example.infrastructure.AppUpdateInstaller
+import kotlinx.coroutines.launch
+import java.io.File
 import com.example.infrastructure.AppReleaseInfo
 import com.example.infrastructure.AppUpdateChecker
 import com.example.presentation.state.AppUpdateUiState
@@ -172,7 +178,6 @@ fun AppUpdateDashboardBanner(
 fun AppUpdateDetailsDialog(
     currentVersion: String,
     release: AppReleaseInfo,
-    onDownloadUpdate: (String) -> Unit,
     onOpenReleasePage: (String) -> Unit,
     onDismiss: () -> Unit,
     onSkipVersion: ((String) -> Unit)? = null
@@ -191,6 +196,17 @@ fun AppUpdateDetailsDialog(
         AppUpdateChecker.formatPublishedDateShort(release.publishedAt)
     }
 
+    // In-app download + install state (GitHub direct distribution)
+    val context = LocalContext.current
+    val numerals = LocalNumeralStyle.current
+    val scope = rememberCoroutineScope()
+    var isDownloading by remember(release.tagName) { mutableStateOf(false) }
+    var isVerifying by remember(release.tagName) { mutableStateOf(false) }
+    var downloadPercent by remember(release.tagName) { mutableStateOf(-1) }
+    var downloadedApkFile by remember(release.tagName) { mutableStateOf<File?>(null) }
+    var downloadError by remember(release.tagName) { mutableStateOf<String?>(null) }
+    var installHint by remember(release.tagName) { mutableStateOf(false) }
+
     FormModalSheet(
         title = if (isBn) "নতুন আপডেট প্রস্তুত!" else "New Update Available!",
         subtitle = release.releaseTitle.ifBlank { if (isBn) "জমাখরচ v${release.versionName}" else "JomaKhoroch v${release.versionName}" },
@@ -200,18 +216,130 @@ fun AppUpdateDetailsDialog(
         onDismiss = onDismiss,
         footer = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FormPrimaryButton(
-                    text = if (isBn) {
+                val primaryButtonText = when {
+                    downloadedApkFile != null -> if (isBn) "ইনস্টল করুন" else "Install now"
+                    isVerifying -> if (isBn) "যাচাই হচ্ছে…" else "Verifying…"
+                    isDownloading -> {
+                        if (downloadPercent in 0..99) {
+                            val pct = CurrencyFormatter.toLocalizedDigits(downloadPercent.toString(), numerals)
+                            if (isBn) "ডাউনলোড হচ্ছে $pct%" else "Downloading $pct%"
+                        } else {
+                            if (isBn) "ডাউনলোড হচ্ছে…" else "Downloading…"
+                        }
+                    }
+                    downloadError != null -> if (isBn) "আবার ডাউনলোড করুন" else "Retry download"
+                    else -> if (isBn) {
                         val sizePart = formattedSize?.let { " ($it)" }.orEmpty()
                         "v${release.versionName} ডাউনলোড করুন$sizePart"
                     } else {
                         val sizePart = formattedSize?.let { " ($it)" }.orEmpty()
                         "Download v${release.versionName}$sizePart"
+                    }
+                }
+                FormPrimaryButton(
+                    text = primaryButtonText,
+                    enabled = !isDownloading && !isVerifying,
+                    onClick = {
+                        val readyFile = downloadedApkFile
+                        if (readyFile != null) {
+                            if (AppUpdateInstaller.canInstallPackages(context)) {
+                                if (!AppUpdateInstaller.installApk(context, readyFile)) {
+                                    downloadError = if (isBn) {
+                                        "ইনস্টলার খুলতে ব্যর্থ হয়েছে"
+                                    } else {
+                                        "Could not open the installer"
+                                    }
+                                }
+                            } else {
+                                installHint = true
+                                AppUpdateInstaller.openInstallPermissionSettings(context)
+                            }
+                        } else {
+                            scope.launch {
+                                isDownloading = true
+                                downloadError = null
+                                downloadPercent = -1
+                                installHint = false
+                                val result = AppUpdateInstaller.downloadApk(
+                                    context = context,
+                                    url = release.apkDownloadUrl,
+                                    fileName = release.apkFileName
+                                ) { percent ->
+                                    downloadPercent = percent
+                                }
+                                result.onSuccess { (file, shaHex) ->
+                                    isVerifying = true
+                                    val expected = AppUpdateInstaller.fetchExpectedChecksum(
+                                        release.checksumsUrl,
+                                        release.apkFileName.ifBlank { file.name }
+                                    )
+                                    isVerifying = false
+                                    isDownloading = false
+                                    if (expected != null && !expected.equals(shaHex, ignoreCase = true)) {
+                                        file.delete()
+                                        downloadError = if (isBn) {
+                                            "ডাউনলোড যাচাই ব্যর্থ হয়েছে — আবার চেষ্টা করুন"
+                                        } else {
+                                            "Download verification failed — please retry"
+                                        }
+                                    } else {
+                                        downloadedApkFile = file
+                                        if (!AppUpdateInstaller.canInstallPackages(context)) {
+                                            installHint = true
+                                            AppUpdateInstaller.openInstallPermissionSettings(context)
+                                        }
+                                    }
+                                }.onFailure { e ->
+                                    isDownloading = false
+                                    isVerifying = false
+                                    val base = if (isBn) "ডাউনলোড ব্যর্থ হয়েছে" else "Download failed"
+                                    downloadError = e.localizedMessage?.let { "$base — $it" } ?: base
+                                }
+                            }
+                        }
                     },
-                    onClick = { onDownloadUpdate(release.apkDownloadUrl) },
                     icon = Icons.Filled.Download,
                     modifier = Modifier.testTag("dialog_download_update_button")
                 )
+
+                if (isDownloading) {
+                    if (downloadPercent in 0..100) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { downloadPercent / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                        )
+                    } else {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                        )
+                    }
+                }
+                downloadError?.let { message ->
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                if (installHint && downloadedApkFile != null) {
+                    Text(
+                        text = if (isBn) {
+                            "Install অনুমতি দিয়ে ফিরে আসুন, তারপর আবার Install চাপুন"
+                        } else {
+                            "Allow installs, come back, then tap Install again"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -449,9 +577,9 @@ fun AppUpdateDetailsDialog(
                 )
                 Text(
                     text = if (isBn) {
-                        "আপনার সব হিসাব, খাতা ও ডাটা সম্পূর্ণ সুরক্ষিত থাকবে। ডাউনলোড বাটনে ট্যাপ করলে নিরাপদভাবে অফিসিয়াল GitHub রিলিজ লিংক খুলবে।"
+                        "আপডেট অ্যাপের ভেতরেই ডাউনলোড হবে এবং SHA-256 যাচাইয়ের পর install অফার করা হবে। আপনার সব হিসাব, খাতা ও ডাটা সম্পূর্ণ সুরক্ষিত থাকবে।"
                     } else {
-                        "Your books, transactions, and backups remain completely intact. Tapping Download opens the verified GitHub release link safely in your browser."
+                        "The update downloads inside the app and is verified with SHA-256 before install is offered. Your books and data stay intact."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

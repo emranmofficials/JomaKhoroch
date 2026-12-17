@@ -1218,15 +1218,6 @@ private fun JomaKhorochAppShell(
             AppUpdateDetailsDialog(
                 currentVersion = uiState.appUpdate.currentVersion,
                 release = release,
-                onDownloadUpdate = { url ->
-                    val opened = AppUpdateChecker.openUpdateInBrowser(context, url)
-                    if (!opened) {
-                        viewModel.showMessage(
-                            if (isBn) "ব্রাউজার খুলতে সমস্যা হয়েছে" else "Could not open browser for download"
-                        )
-                    }
-                    showAppUpdateDialog = false
-                },
                 onOpenReleasePage = { url ->
                     val opened = AppUpdateChecker.openUpdateInBrowser(context, url)
                     if (!opened) {

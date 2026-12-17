@@ -22,7 +22,8 @@ data class AppReleaseInfo(
     val apkDownloadUrl: String,
     val publishedAt: String,
     val apkFileName: String = "",
-    val apkSizeBytes: Long? = null
+    val apkSizeBytes: Long? = null,
+    val checksumsUrl: String = ""
 )
 
 sealed interface UpdateCheckResult {
@@ -246,6 +247,10 @@ object AppUpdateChecker {
 
         val selectedAsset = selectBestAsset(assetMetas, releasePageUrl) ?: return null
         val safePageUrl = releasePageUrl.takeIf { isTrustedGitHubHttpsUrl(it) } ?: selectedAsset.downloadUrl
+        val checksumsUrl = assetMetas.firstOrNull {
+            it.name.equals("SHA256SUMS.txt", ignoreCase = true) ||
+                it.name.endsWith("sha256sums.txt", ignoreCase = true)
+        }?.downloadUrl?.takeIf { isTrustedGitHubHttpsUrl(it) } ?: ""
 
         return AppReleaseInfo(
             tagName = tagName,
@@ -256,7 +261,8 @@ object AppUpdateChecker {
             apkDownloadUrl = selectedAsset.downloadUrl,
             publishedAt = publishedAt,
             apkFileName = selectedAsset.name,
-            apkSizeBytes = selectedAsset.sizeBytes
+            apkSizeBytes = selectedAsset.sizeBytes,
+            checksumsUrl = checksumsUrl
         )
     }
 

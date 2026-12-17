@@ -3,6 +3,8 @@
 
     <!-- Offline-first with Firebase Firestore online sync; zero broad storage permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app update install for GitHub/direct distribution builds -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
