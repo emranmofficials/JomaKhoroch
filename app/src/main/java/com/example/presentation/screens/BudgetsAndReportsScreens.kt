@@ -1800,9 +1800,9 @@ fun ReportsScreen(
                 val res = runCatching {
                     context.contentResolver.openOutputStream(uri)?.use { out ->
                         ReportExporter.writePdf(context, buildExportPayload(), out).getOrThrow()
-                    } ?: error("Cannot open output stream")
+                    } ?: error(if (isBn) "আউটপুট ফাইল খোলা যায়নি" else "Cannot open output stream")
                 }
-                onMessage(if (res.isSuccess) "${strings.exportPdf} — ${strings.savedSuccessfully}" else res.exceptionOrNull()?.message ?: "Export failed")
+                onMessage(if (res.isSuccess) "${strings.exportPdf} — ${strings.savedSuccessfully}" else res.exceptionOrNull()?.message ?: if (isBn) "এক্সপোর্ট ব্যর্থ হয়েছে" else "Export failed")
             }
         }
     }
@@ -1815,9 +1815,9 @@ fun ReportsScreen(
                 val res = runCatching {
                     context.contentResolver.openOutputStream(uri)?.use { out ->
                         ReportExporter.writeCsv(buildExportPayload(), out).getOrThrow()
-                    } ?: error("Cannot open output stream")
+                    } ?: error(if (isBn) "আউটপুট ফাইল খোলা যায়নি" else "Cannot open output stream")
                 }
-                onMessage(if (res.isSuccess) "${strings.exportCsv} — ${strings.savedSuccessfully}" else res.exceptionOrNull()?.message ?: "Export failed")
+                onMessage(if (res.isSuccess) "${strings.exportCsv} — ${strings.savedSuccessfully}" else res.exceptionOrNull()?.message ?: if (isBn) "এক্সপোর্ট ব্যর্থ হয়েছে" else "Export failed")
             }
         }
     }

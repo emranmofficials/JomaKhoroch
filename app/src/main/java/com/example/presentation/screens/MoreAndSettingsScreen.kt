@@ -926,7 +926,7 @@ fun MoreScreen(
                         icon = Icons.Filled.Info,
                         iconTint = iconGreen,
                         title = if (isBn) "অ্যাপের তথ্য" else "App Information",
-                        subtitle = "জমাখরচ v${appUpdate.currentVersion}",
+                        subtitle = if (isBn) "জমাখরচ v${appUpdate.currentVersion}" else "JomaKhoroch v${appUpdate.currentVersion}",
                         onClick = { showAppInfoDialog = true },
                         tag = "settings_app_info_row"
                     )
@@ -2443,7 +2443,7 @@ fun BackupRestoreScreen(
                     onLogBackupExport(fileName, export.recordCount, export.checksumSha256, export.schemaVersion)
                     onMessage(strings.savedSuccessfully)
                 } else {
-                    onMessage(res.exceptionOrNull()?.message ?: "Export failed")
+                    onMessage(res.exceptionOrNull()?.message ?: if (isBn) "এক্সপোর্ট ব্যর্থ হয়েছে" else "Export failed")
                 }
                 pendingExport = null
                 isExporting = false
@@ -2468,7 +2468,7 @@ fun BackupRestoreScreen(
                             pendingRestorePreview = (uri.lastPathSegment ?: "backup.jkbackup") to preview
                         }
                         .onFailure {
-                            onMessage(it.message ?: "Invalid backup or wrong passphrase")
+                            onMessage(it.message ?: if (isBn) "ব্যাকআপটি সঠিক নয় অথবা পাসওয়ার্ড ভুল" else "Invalid backup or wrong passphrase")
                         }
                 }.onFailure {
                     onMessage(it.message ?: "Failed to read file")

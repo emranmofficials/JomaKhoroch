@@ -1666,7 +1666,13 @@ class JomaKhorochViewModel(
                     onDone()
                 }
                 .onFailure {
-                    showMessage(it.message ?: "Restore failed")
+                    showMessage(
+                        it.message ?: if (uiState.value.preferences.language == AppLanguage.BANGLA) {
+                            "রিস্টোর ব্যর্থ হয়েছে"
+                        } else {
+                            "Restore failed"
+                        }
+                    )
                     onDone()
                 }
         }
