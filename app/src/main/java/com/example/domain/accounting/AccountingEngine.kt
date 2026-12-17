@@ -311,14 +311,15 @@ object AccountingEngine {
     }
 
     fun computeBudgetProgress(limitPoisha: Long, spentPoisha: Long): BudgetProgress {
-        if (limitPoisha <= 0L) {
-            return BudgetProgress(0L, spentPoisha, 0L, 0, BudgetStatus.HEALTHY)
-        }
         val remaining = limitPoisha - spentPoisha
-        val percent = ((spentPoisha * 100L) / limitPoisha).toInt()
+        val percent = when {
+            limitPoisha > 0L -> ((spentPoisha * 100L) / limitPoisha).toInt()
+            spentPoisha > 0L -> 100
+            else -> 0
+        }
         val status = when {
             spentPoisha > limitPoisha -> BudgetStatus.EXCEEDED
-            percent >= 80 -> BudgetStatus.WARNING
+            limitPoisha > 0L && percent >= 80 -> BudgetStatus.WARNING
             else -> BudgetStatus.HEALTHY
         }
         return BudgetProgress(

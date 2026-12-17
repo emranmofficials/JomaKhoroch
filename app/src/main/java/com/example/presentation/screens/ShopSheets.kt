@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +55,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +73,7 @@ import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalLanguage
 import com.example.core.localization.LocalNumeralStyle
 import com.example.core.util.CurrencyFormatter
+import com.example.core.util.DateUtils
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.LedgerTransactionEntity
 import com.example.data.local.entity.ShopEntity
@@ -110,29 +114,28 @@ fun AddShopSheet(
     val focusManager = LocalFocusManager.current
     val isBn = language == AppLanguage.BANGLA
 
-    val defaultShopCategory = if (isBn) "মুদি" else "Grocery"
     val categoryPresets = remember(isBn) {
         if (isBn) listOf("মুদি", "ফার্মেসি", "বাজার", "হার্ডওয়্যার", "বেকারি")
         else listOf("Grocery", "Pharmacy", "Market", "Hardware", "Bakery")
     }
 
-    var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
-    var owner by remember(existing) { mutableStateOf(existing?.ownerName ?: "") }
-    var phone by remember(existing) { mutableStateOf(existing?.phone ?: "") }
-    var address by remember(existing) { mutableStateOf(existing?.address ?: "") }
-    var shopCategory by remember(existing, language) {
+    var name by rememberSaveable(existing) { mutableStateOf(existing?.name ?: "") }
+    var owner by rememberSaveable(existing) { mutableStateOf(existing?.ownerName ?: "") }
+    var phone by rememberSaveable(existing) { mutableStateOf(existing?.phone ?: "") }
+    var address by rememberSaveable(existing) { mutableStateOf(existing?.address ?: "") }
+    var shopCategory by rememberSaveable(existing) {
         val raw = existing?.shopCategory?.trim().orEmpty()
         mutableStateOf(
             when {
-                raw.isBlank() || raw == "মুদি / Grocery" -> defaultShopCategory
+                raw.isBlank() || raw == "মুদি / Grocery" -> if (isBn) "মুদি" else "Grocery"
                 else -> raw
             }
         )
     }
-    var openingText by remember(existing) {
+    var openingText by rememberSaveable(existing) {
         mutableStateOf(existing?.let { CurrencyFormatter.poishaToPlainInput(it.openingBalancePoisha) } ?: "")
     }
-    var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
+    var notes by rememberSaveable(existing) { mutableStateOf(existing?.notes ?: "") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var nameError by remember { mutableStateOf(false) }
 
@@ -286,22 +289,26 @@ fun ShopPurchaseSheet(
     val focusManager = LocalFocusManager.current
     val isBn = language == AppLanguage.BANGLA
 
-    var selectedShopId by remember { mutableStateOf(initialShopId ?: shops.firstOrNull()?.shop?.id) }
-    var isItemized by remember { mutableStateOf(false) }
-    var quickAmountText by remember { mutableStateOf("") }
-    var paidAmountText by remember { mutableStateOf("0") }
-    var noteText by remember { mutableStateOf("") }
-    var paymentMethod by remember { mutableStateOf("CASH") }
-    var dateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var selectedShopId by rememberSaveable { mutableStateOf(initialShopId ?: shops.firstOrNull()?.shop?.id) }
+    var selectedCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val resolvedCategoryId = selectedCategoryId?.takeIf { id -> expenseCategories.any { it.id == id } }
+        ?: expenseCategories.firstOrNull { it.nameEn == "Grocery" }?.id
+        ?: expenseCategories.firstOrNull()?.id
+    var isItemized by rememberSaveable { mutableStateOf(false) }
+    var quickAmountText by rememberSaveable { mutableStateOf("") }
+    var paidAmountText by rememberSaveable { mutableStateOf("0") }
+    var noteText by rememberSaveable { mutableStateOf("") }
+    var paymentMethod by rememberSaveable { mutableStateOf("CASH") }
+    var dateMillis by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     // Item-based entry fields
     val lineItems = remember { mutableStateListOf<PurchaseLineItemInput>() }
-    var itemName by remember { mutableStateOf("") }
-    var itemQty by remember { mutableStateOf("1") }
-    var itemUnit by remember { mutableStateOf(if (isBn) "কেজি" else "kg") }
-    var itemUnitPrice by remember { mutableStateOf("") }
+    var itemName by rememberSaveable { mutableStateOf("") }
+    var itemQty by rememberSaveable { mutableStateOf("1") }
+    var itemUnit by rememberSaveable { mutableStateOf(if (isBn) "কেজি" else "kg") }
+    var itemUnitPrice by rememberSaveable { mutableStateOf("") }
     val unitPresets = remember(isBn) {
         if (isBn) listOf("কেজি", "গ্রাম", "লিটার", "পিস", "প্যাকেট")
         else listOf("kg", "g", "L", "pcs", "pack")
@@ -351,7 +358,7 @@ fun ShopPurchaseSheet(
                         targetShopId,
                         computedTotalPoisha,
                         paid,
-                        defaultGroceryCat,
+                        resolvedCategoryId ?: defaultGroceryCat,
                         paymentMethod,
                         noteText.trim(),
                         dateMillis,
@@ -377,6 +384,28 @@ fun ShopPurchaseSheet(
                                 Icon(Icons.Filled.Storefront, contentDescription = null, modifier = Modifier.size(16.dp))
                             },
                             label = { Text(s.shop.name, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (expenseCategories.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FormSectionLabel(title = strings.category, icon = Icons.Filled.Category)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(expenseCategories, key = { it.id }) { cat ->
+                        val selected = resolvedCategoryId == cat.id
+                        FilterChip(
+                            selected = selected,
+                            onClick = { selectedCategoryId = cat.id },
+                            label = {
+                                Text(
+                                    if (isBn) cat.nameBn else cat.nameEn,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
@@ -517,12 +546,11 @@ fun ShopPurchaseSheet(
                                 )
                             )
                             IconButton(
-                                onClick = { lineItems.removeAt(idx) },
-                                modifier = Modifier.size(34.dp)
+                                onClick = { lineItems.remove(line) }
                             ) {
                                 Icon(
                                     Icons.Filled.Close,
-                                    contentDescription = "Remove item",
+                                    contentDescription = strings.delete,
                                     tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -549,15 +577,21 @@ fun ShopPurchaseSheet(
                             },
                             shape = RoundedCornerShape(50),
                             color = finance.payableContainer,
-                            border = BorderStroke(1.dp, finance.payableBorder)
+                            border = BorderStroke(1.dp, finance.payableBorder),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text(
-                                text = if (isBn) "সম্পূর্ণ বাকি" else "All Due",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = finance.payable,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isBn) "পরে পরিশোধ" else "Pay Later",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = finance.payable,
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
                         }
                         if (computedTotalPoisha > 0L) {
                             Surface(
@@ -567,15 +601,21 @@ fun ShopPurchaseSheet(
                                 },
                                 shape = RoundedCornerShape(50),
                                 color = finance.incomeContainer,
-                                border = BorderStroke(1.dp, finance.incomeBorder)
+                                border = BorderStroke(1.dp, finance.incomeBorder),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text(
-                                    text = if (isBn) "সম্পূর্ণ নগদ" else "Paid Full",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = finance.income,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                )
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (isBn) "সম্পূর্ণ নগদ" else "Paid Full",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = finance.income,
+                                        modifier = Modifier.padding(horizontal = 12.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -686,12 +726,12 @@ fun ShopPurchaseSheet(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = DateUtils.toUtcPickerMillis(dateMillis))
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { dateMillis = it }
+                    pickerState.selectedDateMillis?.let { dateMillis = DateUtils.fromUtcPickerMillis(it) }
                     showDatePicker = false
                 }) { Text(strings.confirm) }
             },

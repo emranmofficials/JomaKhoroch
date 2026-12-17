@@ -44,6 +44,7 @@ import com.example.infrastructure.UpdateCheckResult
 import com.example.ui.theme.ThemeMode
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -57,6 +58,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class SyncStatus {
     IDLE,
@@ -739,9 +741,11 @@ class JomaKhorochViewModel(
     }
 
     // Security & PIN Lock
-    fun verifyAndUnlock(pin: String): Boolean {
+    suspend fun verifyAndUnlockAsync(pin: String): Boolean {
         val prefs = uiState.value.preferences
-        val ok = PinSecurityManager.verifyPin(pin, prefs.pinSalt, prefs.pinHash)
+        val ok = withContext(Dispatchers.Default) {
+            PinSecurityManager.verifyPin(pin, prefs.pinSalt, prefs.pinHash)
+        }
         if (ok) isUnlockedState.value = true
         return ok
     }
@@ -757,7 +761,7 @@ class JomaKhorochViewModel(
     }
 
     fun enablePin(pin: String, successMsg: String) = viewModelScope.launch {
-        val hashed = PinSecurityManager.hashPin(pin)
+        val hashed = withContext(Dispatchers.Default) { PinSecurityManager.hashPin(pin) }
         prefsRepo.savePinCredentials(hashed.saltBase64, hashed.hashBase64)
         isUnlockedState.value = true
         showMessage(successMsg)
@@ -1661,7 +1665,10 @@ class JomaKhorochViewModel(
                     showMessage(successMsg)
                     onDone()
                 }
-                .onFailure { showMessage(it.message ?: "Restore failed") }
+                .onFailure {
+                    showMessage(it.message ?: "Restore failed")
+                    onDone()
+                }
         }
 
     fun completeOnboarding(openingBalancePoisha: Long?) = viewModelScope.launch {

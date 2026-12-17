@@ -228,6 +228,7 @@ fun BookSwitcherPill(
     contentColor: Color = Color.White
 ) {
     val language = LocalLanguage.current
+    val strings = LocalAppStrings.current
     val bookLabel = localizedBookName(book?.name, book?.type, language)
     Surface(
         modifier = modifier
@@ -261,7 +262,7 @@ fun BookSwitcherPill(
             Spacer(Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.Filled.KeyboardArrowDown,
-                contentDescription = "Switch book",
+                contentDescription = strings.switchBook,
                 tint = contentColor,
                 modifier = Modifier.size(18.dp)
             )
@@ -629,7 +630,7 @@ fun PaymentMethodSelector(
                     ) {
                         Icon(
                             imageVector = icon,
-                            contentDescription = label,
+                            contentDescription = null,
                             tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )

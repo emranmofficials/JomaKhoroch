@@ -95,6 +95,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -505,13 +507,13 @@ fun BudgetsScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                     BudgetStatusBadge(progress.status)
                                 }
                                 IconButton(
-                                    onClick = { onDeleteBudget(budget.id) },
-                                    modifier = Modifier.size(36.dp)
+                                    onClick = { onDeleteBudget(budget.id) }
                                 ) {
                                     Icon(
                                         Icons.Filled.DeleteOutline,
@@ -939,7 +941,7 @@ private fun BudgetMiniKpiTile(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = title,
+                    contentDescription = null,
                     tint = iconTint,
                     modifier = Modifier.size(if (filledCircleIcon) 18.dp else 26.dp)
                 )
@@ -1404,10 +1406,21 @@ private fun BudgetMonthlySummaryChartCard(
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
+                        val chartDescription = remember(buckets, numerals, isBn) {
+                            val head = if (isBn) "মাসিক আয়-ব্যয় সারসংক্ষেপ" else "Monthly summary"
+                            val entries = buckets.joinToString(", ") { (_, label, values) ->
+                                val inc = CurrencyFormatter.formatPoisha(values.first, numerals)
+                                val exp = CurrencyFormatter.formatPoisha(values.second, numerals)
+                                if (isBn) "$label: আয় $inc, ব্যয় $exp"
+                                else "$label: income $inc, expense $exp"
+                            }
+                            "$head: $entries"
+                        }
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(118.dp)
+                                .semantics { contentDescription = chartDescription }
                         ) {
                             val slotW = size.width / buckets.size
                             // Highlight column behind the currently selected month
@@ -1654,7 +1667,7 @@ private fun QuickReportPastelTile(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
+                contentDescription = null,
                 tint = iconTint,
                 modifier = Modifier.size(26.dp)
             )
@@ -1688,8 +1701,8 @@ private fun SetBudgetDialog(
     val focusManager = LocalFocusManager.current
     val isBn = language == AppLanguage.BANGLA
 
-    var amountText by remember { mutableStateOf("") }
-    var selectedCategoryId by remember { mutableStateOf(expenseCategories.firstOrNull()?.id) }
+    var amountText by rememberSaveable { mutableStateOf("") }
+    var selectedCategoryId by rememberSaveable(expenseCategories) { mutableStateOf(expenseCategories.firstOrNull()?.id) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     FormModalSheet(
@@ -1711,6 +1724,10 @@ private fun SetBudgetDialog(
                     val poisha = CurrencyFormatter.parseTakaToPoisha(amountText)
                     if (poisha == null || poisha <= 0L) {
                         errorMsg = strings.invalidAmountError
+                        return@FormPrimaryButton
+                    }
+                    if (!isOverall && selectedCategoryId == null) {
+                        errorMsg = if (isBn) "প্রথমে একটি ক্যাটাগরি নির্বাচন করুন" else "Select a category first"
                         return@FormPrimaryButton
                     }
                     onSave(if (isOverall) null else selectedCategoryId, poisha)

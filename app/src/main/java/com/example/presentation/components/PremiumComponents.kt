@@ -371,7 +371,7 @@ fun PremiumHeader(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = strings.close,
+                                        contentDescription = strings.back,
                                         tint = Color.White,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -464,7 +464,7 @@ fun PremiumHeader(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Settings,
-                                contentDescription = strings.navMore,
+                                contentDescription = strings.settings,
                                 tint = Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -1009,7 +1009,7 @@ fun QuickActionTile(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = label,
+                    contentDescription = null,
                     tint = iconTint,
                     modifier = Modifier.size(21.dp)
                 )
@@ -1547,7 +1547,7 @@ fun PremiumBottomNavigation(
                         ) {
                             Icon(
                                 imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                                contentDescription = item.label,
+                                contentDescription = null,
                                 tint = contentColor,
                                 modifier = Modifier
                                     .size(23.dp)

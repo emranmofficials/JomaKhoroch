@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -152,6 +153,7 @@ fun NotificationsScreen(
     var hasSystemPermission by remember {
         mutableStateOf(ReminderScheduler.hasNotificationPermission(context))
     }
+    var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -262,7 +264,8 @@ fun NotificationsScreen(
                             )
                             Surface(
                                 onClick = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !askedNotificationPermission) {
+                                        askedNotificationPermission = true
                                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     } else {
                                         runCatching { context.startActivity(buildAppNotificationSettingsIntent(context)) }
@@ -270,15 +273,22 @@ fun NotificationsScreen(
                                 },
                                 shape = RoundedCornerShape(50),
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.testTag("grant_notification_permission_button")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("grant_notification_permission_button")
                             ) {
-                                Text(
-                                    text = if (isBn) "চালু করুন" else "Allow",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                                )
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (isBn) "চালু করুন" else "Allow",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -336,7 +346,7 @@ fun NotificationsScreen(
                             val uStr = CurrencyFormatter.toLocalizedDigits(urgentCount.toString(), numerals)
                             Text(
                                 text = if (isBn) "$uStr টি জরুরি অ্যালার্টে এখনই মনোযোগ দিন"
-                                else "$uStr urgent alert${if (urgentCount > 1) "s" else ""} need attention",
+                                else "$uStr urgent alert${if (urgentCount > 1) "s" else ""} ${if (urgentCount > 1) "need" else "needs"} attention",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = finance.expense
@@ -483,10 +493,16 @@ fun NotificationSettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    var pendingPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasSystemPermission = granted || ReminderScheduler.hasNotificationPermission(context)
+        val hasPermission = granted || ReminderScheduler.hasNotificationPermission(context)
+        hasSystemPermission = hasPermission
+        val pending = pendingPermissionAction
+        pendingPermissionAction = null
+        if (hasPermission) pending?.invoke()
     }
 
     fun requestPermissionIfNeeded(onGrantedAction: () -> Unit = {}) {
@@ -494,8 +510,8 @@ fun NotificationSettingsScreen(
             hasSystemPermission = true
             onGrantedAction()
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pendingPermissionAction = onGrantedAction
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            onGrantedAction()
         } else {
             onGrantedAction()
         }

@@ -70,6 +70,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -646,7 +650,7 @@ private fun AccountsKpiCard(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = title,
+                    contentDescription = null,
                     tint = if (highlighted) Color.White else accentColor,
                     modifier = Modifier.size(32.dp)
                 )
@@ -917,7 +921,7 @@ private fun MockupShopRow(
         ) {
             Icon(
                 imageVector = Icons.Filled.Storefront,
-                contentDescription = item.shop.name,
+                contentDescription = null,
                 tint = badgeIconColor,
                 modifier = Modifier.size(23.dp)
             )
@@ -1005,7 +1009,7 @@ private fun LoanSummaryMiniTile(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = title,
+                contentDescription = null,
                 tint = accentColor,
                 modifier = Modifier.size(30.dp)
             )
@@ -1269,7 +1273,19 @@ private fun PremiumLoanCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(modifier = Modifier.size(50.dp), contentAlignment = Alignment.Center) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
+                    val ringPercent = (animatedRatio * 100).toInt()
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .semantics {
+                                contentDescription = if (language == AppLanguage.BANGLA) {
+                                    "পরিশোধের অগ্রগতি $ringPercent%"
+                                } else {
+                                    "Repayment progress $ringPercent%"
+                                }
+                                progressBarRangeInfo = ProgressBarRangeInfo(animatedRatio, 0f..1f)
+                            }
+                    ) {
                         val strokePx = 3.5.dp.toPx()
                         val arcSize = Size(size.width - strokePx, size.height - strokePx)
                         val topLeft = Offset(strokePx / 2f, strokePx / 2f)

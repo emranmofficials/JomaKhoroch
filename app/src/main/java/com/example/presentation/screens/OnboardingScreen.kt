@@ -100,6 +100,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -509,34 +512,44 @@ fun OnboardingScreen(
                             animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
                             label = "onboard_step_fill_$index"
                         )
+                        val stepLabel = if (isBn) "ধাপ ${index + 1}" else "Step ${index + 1}"
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.18f))
-                                .clickable {
-                                    scope.launch { pagerState.animateScrollToPage(index) }
+                                .height(48.dp)
+                                .semantics {
+                                    contentDescription = stepLabel
+                                    role = Role.Tab
                                 }
+                                .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
+                            contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(fillFraction)
+                                    .fillMaxWidth()
+                                    .height(4.dp)
                                     .clip(CircleShape)
-                                    .background(
-                                        if (index == pagerState.currentPage) {
-                                            Brush.horizontalGradient(listOf(WarmGold, SoftGold))
-                                        } else {
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    SoftGold.copy(alpha = 0.72f),
-                                                    SoftGold.copy(alpha = 0.72f)
+                                    .background(Color.White.copy(alpha = 0.18f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(fillFraction)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (index == pagerState.currentPage) {
+                                                Brush.horizontalGradient(listOf(WarmGold, SoftGold))
+                                            } else {
+                                                Brush.horizontalGradient(
+                                                    listOf(
+                                                        SoftGold.copy(alpha = 0.72f),
+                                                        SoftGold.copy(alpha = 0.72f)
+                                                    )
                                                 )
-                                            )
-                                        }
-                                    )
-                            )
+                                            }
+                                        )
+                                )
+                            }
                         }
                     }
                 }

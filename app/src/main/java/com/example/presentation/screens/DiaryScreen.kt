@@ -91,8 +91,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -154,6 +156,7 @@ import com.example.ui.theme.WarmGold
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlinx.coroutines.delay
 
 data class ChecklistEntry(val text: String, val done: Boolean)
 
@@ -234,7 +237,14 @@ fun DiaryScreen(
         }
     }
 
-    val now = remember { System.currentTimeMillis() }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // Roll the "today" window over at midnight while the screen stays open.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay((DateUtils.endOfDay() + 1L - System.currentTimeMillis()).coerceAtLeast(1_000L))
+            now = System.currentTimeMillis()
+        }
+    }
     val todayStart = remember(now) { DateUtils.startOfDay(now) }
     val todayEnd = remember(now) { DateUtils.endOfDay(now) }
     val q = query.trim().lowercase()
@@ -795,7 +805,7 @@ private fun DiaryPastelActionTile(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
+                contentDescription = null,
                 tint = iconTint,
                 modifier = Modifier.size(30.dp)
             )
@@ -1064,8 +1074,7 @@ private fun MockupNoteRow(
 
         Box {
             IconButton(
-                onClick = { menuExpanded = true },
-                modifier = Modifier.size(34.dp)
+                onClick = { menuExpanded = true }
             ) {
                 Icon(
                     imageVector = Icons.Filled.MoreVert,
@@ -1435,8 +1444,7 @@ private fun MockupReminderRow(
 
         Box {
             IconButton(
-                onClick = { menuExpanded = true },
-                modifier = Modifier.size(32.dp)
+                onClick = { menuExpanded = true }
             ) {
                 Icon(
                     imageVector = Icons.Filled.MoreVert,
@@ -1500,18 +1508,18 @@ fun AddEditNoteSheet(
     val focusManager = LocalFocusManager.current
     val isBn = language == AppLanguage.BANGLA
 
-    var title by remember { mutableStateOf(existing?.title ?: "") }
-    var content by remember { mutableStateOf(existing?.content ?: "") }
-    var category by remember { mutableStateOf(existing?.category ?: initialCategory) }
-    var phone by remember { mutableStateOf(existing?.contactPhone ?: "") }
-    var address by remember { mutableStateOf(existing?.contactAddress ?: "") }
-    var isPinned by remember { mutableStateOf(existing?.isPinned ?: false) }
+    var title by rememberSaveable { mutableStateOf(existing?.title ?: "") }
+    var content by rememberSaveable { mutableStateOf(existing?.content ?: "") }
+    var category by rememberSaveable { mutableStateOf(existing?.category ?: initialCategory) }
+    var phone by rememberSaveable { mutableStateOf(existing?.contactPhone ?: "") }
+    var address by rememberSaveable { mutableStateOf(existing?.contactAddress ?: "") }
+    var isPinned by rememberSaveable { mutableStateOf(existing?.isPinned ?: false) }
     val checklist = remember {
         mutableStateListOf<ChecklistEntry>().apply {
             existing?.let { addAll(parseChecklistJson(it.checklistJson)) }
         }
     }
-    var newChecklistItem by remember { mutableStateOf("") }
+    var newChecklistItem by rememberSaveable { mutableStateOf("") }
     val pendingPhotos = remember { mutableStateListOf<Uri>() }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var titleError by remember { mutableStateOf(false) }
@@ -1701,8 +1709,7 @@ fun AddEditNoteSheet(
                             Text(entry.text, style = MaterialTheme.typography.bodyMedium)
                         }
                         IconButton(
-                            onClick = { checklist.removeAt(idx) },
-                            modifier = Modifier.size(34.dp)
+                            onClick = { checklist.remove(entry) }
                         ) {
                             Icon(
                                 Icons.Filled.DeleteOutline,
@@ -1733,23 +1740,27 @@ fun AddEditNoteSheet(
                                 .clip(RoundedCornerShape(12.dp))
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
                         )
-                        Surface(
-                            onClick = { onDeleteAttachment(att) },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                        Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(22.dp)
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(onClickLabel = strings.delete) { onDeleteAttachment(att) },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(Icons.Filled.Close, contentDescription = strings.delete, modifier = Modifier.size(13.dp))
                             }
                         }
                     }
                 }
-                items(pendingPhotos.indices.toList(), key = { "pending_$it" }) { idx ->
-                    val uri = pendingPhotos[idx]
+                items(pendingPhotos, key = { "pending_$it" }) { uri ->
                     Box(modifier = Modifier.size(78.dp)) {
                         AsyncImage(
                             model = uri,
@@ -1760,16 +1771,21 @@ fun AddEditNoteSheet(
                                 .clip(RoundedCornerShape(12.dp))
                                 .border(1.2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
                         )
-                        Surface(
-                            onClick = { pendingPhotos.removeAt(idx) },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                        Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(22.dp)
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(onClickLabel = strings.delete) { pendingPhotos.remove(uri) },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(Icons.Filled.Close, contentDescription = strings.delete, modifier = Modifier.size(13.dp))
                             }
                         }
@@ -1838,7 +1854,7 @@ fun AddTaskSheet(
     var dueDateMillis by remember { mutableStateOf<Long?>(System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var enableReminder by remember { mutableStateOf(false) }
-    var reminderOffsetHours by remember { mutableIntStateOf(2) }
+    var reminderOffsetHours by remember { mutableIntStateOf(1) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var titleError by remember { mutableStateOf(false) }
 
@@ -2000,12 +2016,12 @@ fun AddTaskSheet(
     }
 
     if (showDatePicker) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = dueDateMillis ?: System.currentTimeMillis())
+        val state = rememberDatePickerState(initialSelectedDateMillis = DateUtils.toUtcPickerMillis(dueDateMillis ?: System.currentTimeMillis()))
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    dueDateMillis = state.selectedDateMillis
+                    dueDateMillis = state.selectedDateMillis?.let { DateUtils.fromUtcPickerMillis(it) }
                     showDatePicker = false
                 }) { Text(strings.confirm) }
             },

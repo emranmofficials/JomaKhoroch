@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -91,6 +92,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,6 +104,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -1861,6 +1868,8 @@ private fun ThemeIconSegmentedToggle(
     pillContainerColor: Color,
     pillBorderColor: Color
 ) {
+    val finance = LocalFinanceColors.current
+    val isBn = LocalLanguage.current == AppLanguage.BANGLA
     Surface(
         shape = RoundedCornerShape(50),
         color = pillContainerColor,
@@ -1872,7 +1881,6 @@ private fun ThemeIconSegmentedToggle(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            val finance = LocalFinanceColors.current
             val modes = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
             modes.forEach { mode ->
                 val selected = currentMode == mode
@@ -1894,36 +1902,52 @@ private fun ThemeIconSegmentedToggle(
                     animationSpec = tween(180),
                     label = "theme_toggle_fg"
                 )
+                val modeLabel = when (mode) {
+                    ThemeMode.LIGHT -> if (isBn) "হালকা থিম" else "Light theme"
+                    ThemeMode.DARK -> if (isBn) "ডার্ক থিম" else "Dark theme"
+                    ThemeMode.SYSTEM -> if (isBn) "সিস্টেম থিম" else "System theme"
+                }
                 Box(
                     modifier = Modifier
-                        .size(width = 40.dp, height = 32.dp)
+                        .size(width = 44.dp, height = 48.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(bgColor)
                         .clickable { onSelectMode(mode) }
+                        .semantics {
+                            role = Role.Button
+                            this.selected = selected
+                            contentDescription = modeLabel
+                        }
                         .testTag("theme_mode_${mode.name.lowercase()}"),
                     contentAlignment = Alignment.Center
                 ) {
-                    when (mode) {
-                        ThemeMode.LIGHT -> Icon(
-                            imageVector = Icons.Filled.WbSunny,
-                            contentDescription = "Light theme",
-                            tint = contentColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        ThemeMode.DARK -> Icon(
-                            imageVector = Icons.Filled.DarkMode,
-                            contentDescription = "Dark theme",
-                            tint = if (selected && !finance.isDark) SoftGold else contentColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        ThemeMode.SYSTEM -> Text(
-                            text = "A",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = PlusJakartaSansFont,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = contentColor
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(bgColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when (mode) {
+                            ThemeMode.LIGHT -> Icon(
+                                imageVector = Icons.Filled.WbSunny,
+                                contentDescription = null,
+                                tint = contentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            ThemeMode.DARK -> Icon(
+                                imageVector = Icons.Filled.DarkMode,
+                                contentDescription = null,
+                                tint = if (selected && !finance.isDark) SoftGold else contentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            ThemeMode.SYSTEM -> Icon(
+                                imageVector = Icons.Filled.BrightnessAuto,
+                                contentDescription = null,
+                                tint = contentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1952,7 +1976,7 @@ private fun SettingsChevronRow(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = title,
+            contentDescription = null,
             tint = iconTint,
             modifier = Modifier.size(28.dp)
         )
@@ -2108,7 +2132,7 @@ private fun SetupPinDialog(
                 icon = Icons.Filled.Check,
                 onClick = {
                     if (pin1.length != 4) {
-                        errorMsg = if (isBn) "কমপক্ষে ৪ ডিজিটের পিন দিন" else "4 digits required"
+                        errorMsg = if (isBn) "৪ ডিজিটের পিন দিন" else "4 digits required"
                     } else if (pin1 != pin2) {
                         errorMsg = strings.wrongPin
                     } else {
@@ -2334,8 +2358,7 @@ private fun ManageCategoriesDialog(
                         }
                         if (!cat.isDefault) {
                             IconButton(
-                                onClick = { onDelete(cat.id) },
-                                modifier = Modifier.size(36.dp)
+                                onClick = { onDelete(cat.id) }
                             ) {
                                 Icon(
                                     Icons.Filled.DeleteOutline,
@@ -2383,9 +2406,11 @@ fun BackupRestoreScreen(
     val scope = rememberCoroutineScope()
     val isBn = language == AppLanguage.BANGLA
 
-    var passphrase by remember { mutableStateOf("") }
+    var passphrase by rememberSaveable { mutableStateOf("") }
     var pendingExport by remember { mutableStateOf<BackupExportResult?>(null) }
     var pendingRestorePreview by remember { mutableStateOf<Pair<String, BackupPreview>?>(null) }
+    var isExporting by remember { mutableStateOf(false) }
+    var isRestoring by remember { mutableStateOf(false) }
 
     val exportFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -2407,7 +2432,10 @@ fun BackupRestoreScreen(
                     onMessage(res.exceptionOrNull()?.message ?: "Export failed")
                 }
                 pendingExport = null
+                isExporting = false
             }
+        } else {
+            isExporting = false
         }
     }
 
@@ -2489,6 +2517,7 @@ fun BackupRestoreScreen(
 
                             Button(
                                 onClick = {
+                                    if (isExporting) return@Button
                                     if (passphrase.length < 4) {
                                         onMessage(
                                             if (isBn) "পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে"
@@ -2496,6 +2525,7 @@ fun BackupRestoreScreen(
                                         )
                                         return@Button
                                     }
+                                    isExporting = true
                                     scope.launch {
                                         onBuildBackupBytes(passphrase)
                                             .onSuccess { result ->
@@ -2503,12 +2533,14 @@ fun BackupRestoreScreen(
                                                 exportFileLauncher.launch("jomakhoroch_${System.currentTimeMillis()}.jkbackup")
                                             }
                                             .onFailure {
+                                                isExporting = false
                                                 onMessage(
                                                     it.message ?: if (isBn) "ব্যাকআপ তৈরি ব্যর্থ হয়েছে" else "Backup failed"
                                                 )
                                             }
                                     }
                                 },
+                                enabled = !isExporting,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
@@ -2519,12 +2551,20 @@ fun BackupRestoreScreen(
                                     .height(48.dp)
                                     .testTag("export_backup_button")
                             ) {
-                                Icon(
-                                    Icons.Filled.Backup,
-                                    contentDescription = null,
-                                    tint = if (LocalFinanceColors.current.isDark) MaterialTheme.colorScheme.onPrimary else SoftGold,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                if (isExporting) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Filled.Backup,
+                                        contentDescription = null,
+                                        tint = if (LocalFinanceColors.current.isDark) MaterialTheme.colorScheme.onPrimary else SoftGold,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                                 Spacer(Modifier.width(8.dp))
                                 Text(strings.createEncryptedBackup, fontWeight = FontWeight.Bold)
                             }
@@ -2646,14 +2686,31 @@ fun BackupRestoreScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    onConfirmRestore(preview, fileName) {
-                        pendingRestorePreview = null
+                Button(
+                    enabled = !isRestoring,
+                    onClick = {
+                        isRestoring = true
+                        onConfirmRestore(preview, fileName) {
+                            isRestoring = false
+                            pendingRestorePreview = null
+                        }
                     }
-                }) { Text(strings.confirm) }
+                ) {
+                    if (isRestoring) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(strings.confirm)
+                    }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRestorePreview = null }) { Text(strings.cancel) }
+                TextButton(
+                    enabled = !isRestoring,
+                    onClick = { pendingRestorePreview = null }
+                ) { Text(strings.cancel) }
             }
         )
     }

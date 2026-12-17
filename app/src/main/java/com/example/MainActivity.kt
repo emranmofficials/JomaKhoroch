@@ -217,6 +217,15 @@ fun JomaKhorochRoot(
         mutableStateOf<FirebaseUser?>(if (isFirebaseInitialized) Firebase.auth.currentUser else null)
     }
     val effectiveAuthUser = authUser ?: manualAuthUser ?: if (isFirebaseInitialized) Firebase.auth.currentUser else null
+    // Keep the manual bridge in sync: once Firebase reports no user (sign-out or
+    // account deletion), drop the stale manual user so the app returns to AUTH.
+    LaunchedEffect(authUser) {
+        if (authUser == null && manualAuthUser != null &&
+            (!isFirebaseInitialized || Firebase.auth.currentUser == null)
+        ) {
+            manualAuthUser = null
+        }
+    }
     val preferencesNullable by container.preferences.preferencesFlow
         .collectAsStateWithLifecycle(initialValue = null)
     val prefs = preferencesNullable ?: AppPreferences()
@@ -244,6 +253,20 @@ fun JomaKhorochRoot(
     }
 
     JomaKhorochTheme(themeMode = prefs.themeMode) {
+        // Status/navigation bar icon appearance follows the effective screen:
+        // every full-screen stage (splash, onboarding, auth, shell) has a dark
+        // emerald top, so status icons stay white; the nav bar follows the theme.
+        // The PIN lock screen overrides this while it is shown.
+        val financeColors = LocalFinanceColors.current
+        val barView = LocalView.current
+        if (!barView.isInEditMode) {
+            SideEffect {
+                val window = (barView.context as? Activity)?.window ?: return@SideEffect
+                val controller = WindowCompat.getInsetsController(window, barView)
+                controller.isAppearanceLightStatusBars = false
+                controller.isAppearanceLightNavigationBars = !financeColors.isDark
+            }
+        }
         CompositionLocalProvider(
             LocalAppStrings provides strings,
             LocalLanguage provides prefs.language,
@@ -335,7 +358,7 @@ private fun AuthenticatedJomaKhorochSession(
     if (!uiState.isUnlocked) {
         PinLockScreen(
             biometricEnabled = uiState.preferences.biometricEnabled,
-            onVerifyPin = { viewModel.verifyAndUnlock(it) },
+            onVerifyPin = { viewModel.verifyAndUnlockAsync(it) },
             onBiometricUnlocked = { viewModel.unlockViaBiometric() }
         )
     } else {
@@ -432,26 +455,26 @@ private fun JomaKhorochAppShell(
     }
 
     // Modal Sheet & Dialog states
-    var showBookSwitcher by remember { mutableStateOf(false) }
-    var showAddBookSheet by remember { mutableStateOf(false) }
-    var showOpeningBalanceDialog by remember { mutableStateOf(false) }
-    var incomeExpenseSheetType by remember { mutableStateOf<LedgerTransactionType?>(null) }
+    var showBookSwitcher by rememberSaveable { mutableStateOf(false) }
+    var showAddBookSheet by rememberSaveable { mutableStateOf(false) }
+    var showOpeningBalanceDialog by rememberSaveable { mutableStateOf(false) }
+    var incomeExpenseSheetType by rememberSaveable { mutableStateOf<LedgerTransactionType?>(null) }
     var selectedTxForEdit by remember { mutableStateOf<LedgerTransactionEntity?>(null) }
-    var showAddShopSheet by remember { mutableStateOf(false) }
+    var showAddShopSheet by rememberSaveable { mutableStateOf(false) }
     var editingShop by remember { mutableStateOf<ShopEntity?>(null) }
-    var shopPurchaseInitialId by remember { mutableStateOf<Long?>(null) }
-    var showShopPurchaseSheet by remember { mutableStateOf(false) }
+    var shopPurchaseInitialId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showShopPurchaseSheet by rememberSaveable { mutableStateOf(false) }
     var shopPaymentTarget by remember { mutableStateOf<ShopWithBalance?>(null) }
     var showShopPaymentSheet by remember { mutableStateOf(false) }
     var shopStatementTarget by remember { mutableStateOf<ShopWithBalance?>(null) }
     var addLoanDirection by remember { mutableStateOf<LoanDirection?>(null) }
     var loanRepaymentTarget by remember { mutableStateOf<LoanWithBalance?>(null) }
     var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
-    var newNoteInitialCategory by remember { mutableStateOf("PERSONAL") }
-    var showNoteSheet by remember { mutableStateOf(false) }
-    var showTaskSheet by remember { mutableStateOf(false) }
-    var showAppUpdateDialog by remember { mutableStateOf(false) }
-    var autoPromptedUpdateVersion by remember { mutableStateOf<String?>(null) }
+    var newNoteInitialCategory by rememberSaveable { mutableStateOf("PERSONAL") }
+    var showNoteSheet by rememberSaveable { mutableStateOf(false) }
+    var showTaskSheet by rememberSaveable { mutableStateOf(false) }
+    var showAppUpdateDialog by rememberSaveable { mutableStateOf(false) }
+    var autoPromptedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(
         uiState.isReady,
@@ -517,18 +540,6 @@ private fun JomaKhorochAppShell(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 600.dp
         val showBottomNav = !useNavRail && moreSubScreen == MoreSubScreen.NONE
-
-        // Every screen uses the full-bleed Deep Emerald PremiumHeader, so status bar icons stay crisp white,
-        // while system navigation bar icons adapt cleanly to Light/Dark theme.
-        val view = LocalView.current
-        if (!view.isInEditMode) {
-            SideEffect {
-                val window = (view.context as? Activity)?.window ?: return@SideEffect
-                val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = false
-                controller.isAppearanceLightNavigationBars = !finance.isDark
-            }
-        }
 
         Scaffold(
             contentWindowInsets = if (showBottomNav) {
@@ -1044,7 +1055,7 @@ private fun JomaKhorochAppShell(
     selectedTxForEdit?.let { tx ->
         TransactionDetailEditSheet(
             tx = tx,
-            itemsFlow = viewModel.observeTransactionItems(tx.id),
+            itemsFlow = remember(tx.id) { viewModel.observeTransactionItems(tx.id) },
             categories = uiState.categories,
             onUpdate = { total, paid, note, catId, method, date, reason ->
                 viewModel.updateTransaction(tx.id, total, paid, note, catId, method, date, reason, strings.savedSuccessfully) {

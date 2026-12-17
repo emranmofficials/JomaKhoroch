@@ -4,6 +4,7 @@ import com.example.core.localization.AppLanguage
 import com.example.core.localization.NumeralStyle
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 object DateUtils {
     private val MONTHS_BN = arrayOf(
@@ -202,6 +203,30 @@ object DateUtils {
         val cb = Calendar.getInstance().apply { timeInMillis = b }
         return ca.get(Calendar.YEAR) == cb.get(Calendar.YEAR) &&
             ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR)
+    }
+
+    /**
+     * Converts a local epoch-millis timestamp to the UTC-midnight millis that
+     * Material3's DatePicker expects as its initial selection.
+     */
+    fun toUtcPickerMillis(localMillis: Long): Long {
+        val local = Calendar.getInstance().apply { timeInMillis = localMillis }
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+        }.timeInMillis
+    }
+
+    /**
+     * Converts the UTC-midnight millis returned by Material3's DatePicker back
+     * to local start-of-day millis, so the picked day is never off by one.
+     */
+    fun fromUtcPickerMillis(utcMillis: Long): Long {
+        val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
+        return Calendar.getInstance().apply {
+            clear()
+            set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
+        }.timeInMillis
     }
 
     fun yearOf(epochMillis: Long): Int {

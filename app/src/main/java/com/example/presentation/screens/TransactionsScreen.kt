@@ -121,10 +121,10 @@ fun TransactionsScreen(
     var selectedScopeKey by rememberSaveable { mutableStateOf("ALL") } // ALL, TODAY, WEEK, or YYYY-MM
     var selectedCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedPaymentMethod by rememberSaveable { mutableStateOf<String?>(null) }
-    var showAuditDialog by remember { mutableStateOf(false) }
-    var showScopeDropdown by remember { mutableStateOf(false) }
-    var showFilterMenu by remember { mutableStateOf(false) }
-    var showCategoryDialog by remember { mutableStateOf(false) }
+    var showAuditDialog by rememberSaveable { mutableStateOf(false) }
+    var showScopeDropdown by rememberSaveable { mutableStateOf(false) }
+    var showFilterMenu by rememberSaveable { mutableStateOf(false) }
+    var showCategoryDialog by rememberSaveable { mutableStateOf(false) }
 
     val hasExtraFilters = selectedPaymentMethod != null || filter == LedgerFilter.SHOP || filter == LedgerFilter.LOAN
     val hasAnyFilter = searchQuery.isNotBlank() ||
@@ -161,7 +161,15 @@ fun TransactionsScreen(
         ) + recentMonths
     }
     val activeScopeLabel = scopeOptions.firstOrNull { it.first == selectedScopeKey }?.second
-        ?: (if (isBn) "সব সময়" else "All Time")
+        ?: when {
+            selectedScopeKey == "ALL" -> if (isBn) "সব সময়" else "All Time"
+            selectedScopeKey == "TODAY" -> if (isBn) "আজ" else "Today"
+            selectedScopeKey == "WEEK" -> if (isBn) "গত ৭ দিন" else "Last 7 Days"
+            // A saved month scope can fall out of the rolling 6-month list; show it truthfully.
+            selectedScopeKey.length == 7 && selectedScopeKey[4] == '-' ->
+                DateUtils.formatMonthYear(selectedScopeKey, language, numerals)
+            else -> if (isBn) "সব সময়" else "All Time"
+        }
 
     val filtered = remember(
         uiState.transactions,
@@ -1140,7 +1148,7 @@ private fun MockupTransactionRow(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = titleText,
+                contentDescription = null,
                 tint = iconTint,
                 modifier = Modifier.size(22.dp)
             )
@@ -1198,8 +1206,7 @@ private fun MockupTransactionRow(
 
         Box {
             IconButton(
-                onClick = { showMenu = true },
-                modifier = Modifier.size(36.dp)
+                onClick = { showMenu = true }
             ) {
                 Icon(
                     imageVector = Icons.Filled.MoreVert,

@@ -201,6 +201,18 @@ class AccountingEngineTest {
     }
 
     @Test
+    fun `budget without a limit is exceeded as soon as anything is spent`() {
+        val empty = AccountingEngine.computeBudgetProgress(0L, 0L)
+        val spent = AccountingEngine.computeBudgetProgress(0L, 5_000L)
+
+        assertEquals(BudgetStatus.HEALTHY, empty.status)
+        assertEquals(0, empty.usagePercent)
+        assertEquals(BudgetStatus.EXCEEDED, spent.status)
+        assertEquals(100, spent.usagePercent)
+        assertEquals(-5_000L, spent.remainingPoisha)
+    }
+
+    @Test
     fun `currency parser and formatter use integer poisha with Bangla and English numerals`() {
         assertEquals(50_050L, CurrencyFormatter.parseTakaToPoisha("500.50"))
         assertEquals(50_050L, CurrencyFormatter.parseTakaToPoisha("৫০০.৫০"))

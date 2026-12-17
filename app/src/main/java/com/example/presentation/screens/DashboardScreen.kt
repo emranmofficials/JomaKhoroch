@@ -74,6 +74,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,6 +134,7 @@ import com.example.ui.theme.SoftGold
 import com.example.ui.theme.WarmGold
 import java.util.Calendar
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 enum class QuickActionType {
     ADD_INCOME,
@@ -181,7 +183,14 @@ fun DashboardScreen(
 
     val categoriesById = remember(uiState.categories) { uiState.categories.associateBy { it.id } }
     val shopsById = remember(uiState.shops) { uiState.shops.associateBy { it.shop.id }.mapValues { it.value.shop } }
-    val todayMillis = remember { System.currentTimeMillis() }
+    var todayMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // Roll over at midnight so Today/Yesterday labels never go stale.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay((DateUtils.endOfDay() + 1L - System.currentTimeMillis()).coerceAtLeast(1_000L))
+            todayMillis = System.currentTimeMillis()
+        }
+    }
     val yesterdayMillis = remember(todayMillis) { todayMillis - 86_400_000L }
 
     val greeting = remember(language, uiState.cloudSync.userDisplayName) {
@@ -908,7 +917,7 @@ private fun DashboardHeroCanopyAndBalance(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
-                            contentDescription = strings.navMore,
+                            contentDescription = strings.settings,
                             tint = Color.White,
                             modifier = Modifier.size(23.dp)
                         )
@@ -1287,7 +1296,7 @@ private fun DashboardIncomeExpenseCard(
                 ) {
                     Icon(
                         imageVector = if (isIncome) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
-                        contentDescription = title,
+                        contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(21.dp)
                     )
@@ -1382,7 +1391,7 @@ private fun DashboardQuickActionTile(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = label,
+                    contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(23.dp)
                 )
@@ -1446,7 +1455,7 @@ private fun DashboardCompactLedgerTile(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = title,
+                    contentDescription = null,
                     tint = iconTint,
                     modifier = Modifier.size(21.dp)
                 )
@@ -1555,7 +1564,7 @@ private fun DashboardRecentTxRow(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = title,
+                contentDescription = null,
                 tint = iconTint,
                 modifier = Modifier.size(20.dp)
             )
@@ -1650,6 +1659,23 @@ private fun MonthlyCashflowBarChartCard(
     val haptic = LocalHapticFeedback.current
     val isBn = language == AppLanguage.BANGLA
 
+    val chartDescription = remember(points, language, numerals, hidden) {
+        val head = if (isBn) "মাসিক আয়-ব্যয় চার্ট" else "Monthly cashflow chart"
+        if (hidden) {
+            if (isBn) "$head (ব্যালেন্স লুকানো আছে)" else "$head (balance hidden)"
+        } else if (points.isEmpty()) {
+            if (isBn) "$head: কোনো তথ্য নেই" else "$head: no data"
+        } else {
+            val entries = points.joinToString(", ") { pt ->
+                val month = DateUtils.formatMonthYear(pt.yearMonth, language, numerals)
+                val income = CurrencyFormatter.formatPoisha(pt.incomePoisha, numerals)
+                val expense = CurrencyFormatter.formatPoisha(pt.expensePoisha, numerals)
+                if (isBn) "$month: আয় $income, ব্যয় $expense"
+                else "$month: income $income, expense $expense"
+            }
+            "$head: $entries"
+        }
+    }
     var showPeriodMenu by remember { mutableStateOf(false) }
     var selectedBarIdx by remember(points, selectedMonths) { mutableStateOf<Int?>(null) }
 
@@ -1875,7 +1901,6 @@ private fun MonthlyCashflowBarChartCard(
             } else {
                 val ceilTaka = (maxPoisha / 100L).coerceAtLeast(1L)
                 val highlightBg = MaterialTheme.colorScheme.primary.copy(alpha = if (finance.isDark) 0.16f else 0.08f)
-                val progressVal = barProgress.value
 
                 Row(
                     modifier = Modifier
@@ -1911,6 +1936,7 @@ private fun MonthlyCashflowBarChartCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(122.dp)
+                                .semantics { contentDescription = chartDescription }
                         ) {
                             val rows = 3
                             for (i in 0..rows) {
@@ -1939,6 +1965,9 @@ private fun MonthlyCashflowBarChartCard(
                             val barWidth = (groupWidth * 0.28f).coerceIn(9.dp.toPx(), 18.dp.toPx())
                             val barGap = 4.dp.toPx()
                             val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                            // Read the animation inside the draw scope so each frame
+                            // only redraws instead of recomposing the whole card.
+                            val progressVal = barProgress.value
 
                             points.forEachIndexed { idx, pt ->
                                 val centerX = groupWidth * idx + groupWidth / 2f

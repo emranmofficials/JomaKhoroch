@@ -67,6 +67,7 @@ import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalLanguage
 import com.example.core.localization.LocalNumeralStyle
 import com.example.core.util.CurrencyFormatter
+import com.example.core.util.DateUtils
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.LedgerTransactionEntity
 import com.example.data.local.entity.TransactionItemEntity
@@ -302,12 +303,12 @@ fun IncomeExpenseEntrySheet(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = DateUtils.toUtcPickerMillis(dateMillis))
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { dateMillis = it }
+                    pickerState.selectedDateMillis?.let { dateMillis = DateUtils.fromUtcPickerMillis(it) }
                     showDatePicker = false
                 }) { Text(strings.confirm) }
             },
@@ -645,12 +646,12 @@ fun TransactionDetailEditSheet(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDateMillis)
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = DateUtils.toUtcPickerMillis(selectedDateMillis))
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { selectedDateMillis = it }
+                    pickerState.selectedDateMillis?.let { selectedDateMillis = DateUtils.fromUtcPickerMillis(it) }
                     showDatePicker = false
                 }) { Text(strings.confirm) }
             },

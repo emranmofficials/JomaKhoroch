@@ -237,12 +237,12 @@ fun AddPersonalLoanSheet(
     }
 
     if (showDueDatePicker) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = dueDateMillis ?: System.currentTimeMillis())
+        val state = rememberDatePickerState(initialSelectedDateMillis = DateUtils.toUtcPickerMillis(dueDateMillis ?: System.currentTimeMillis()))
         DatePickerDialog(
             onDismissRequest = { showDueDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    dueDateMillis = state.selectedDateMillis
+                    dueDateMillis = state.selectedDateMillis?.let { DateUtils.fromUtcPickerMillis(it) }
                     showDueDatePicker = false
                 }) { Text(strings.confirm) }
             },

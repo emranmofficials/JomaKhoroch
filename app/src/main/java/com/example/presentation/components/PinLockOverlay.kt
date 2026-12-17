@@ -1,5 +1,6 @@
 package com.example.presentation.components
 
+import android.app.Activity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -10,8 +11,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,9 +40,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,26 +52,32 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.example.R
 import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalNumeralStyle
 import com.example.core.util.CurrencyFormatter
 import com.example.infrastructure.PinSecurityManager
+import com.example.ui.theme.LocalFinanceColors
 import com.example.ui.theme.PlusJakartaSansFont
 import com.example.ui.theme.WarmGold
+import kotlinx.coroutines.launch
 
 @Composable
 fun PinLockScreen(
     biometricEnabled: Boolean,
-    onVerifyPin: (String) -> Boolean,
+    onVerifyPin: suspend (String) -> Boolean,
     onBiometricUnlocked: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val numerals = LocalNumeralStyle.current
+    val scope = rememberCoroutineScope()
+    var isVerifying by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var entered by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -74,11 +86,27 @@ fun PinLockScreen(
     }
 
     val primaryGlow = MaterialTheme.colorScheme.primary
+    // The lock screen sits on the themed background (not the emerald header),
+    // so system bar icons follow the theme while it is visible.
+    val finance = LocalFinanceColors.current
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !finance.isDark
+            controller.isAppearanceLightNavigationBars = !finance.isDark
+        }
+    }
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // Compact layout for short screens (landscape, small phones) and large font scales.
+            val compact = maxHeight < 620.dp
+            val keySize = if (compact) 56.dp else 72.dp
+            val keypadSpacing = if (compact) 8.dp else 14.dp
             // Subtle ambient header glow
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
@@ -97,14 +125,19 @@ fun PinLockScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                    .padding(horizontal = 24.dp, vertical = if (compact) 10.dp else 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
                     Box(
-                        modifier = Modifier.size(92.dp),
+                        modifier = Modifier.size(if (compact) 68.dp else 92.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -112,7 +145,7 @@ fun PinLockScreen(
                             contentDescription = strings.appName,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
-                                .size(84.dp)
+                                .size(if (compact) 60.dp else 84.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .testTag("pin_lock_brand_logo")
                         )
@@ -135,7 +168,7 @@ fun PinLockScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
                     JomaKhorochWordmark(
                         size = BrandWordmarkSize.Medium,
                         onDarkSurface = false,
@@ -147,7 +180,7 @@ fun PinLockScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(if (compact) 14.dp else 28.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -190,7 +223,7 @@ fun PinLockScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
                     Text(
                         text = errorMsg ?: " ",
                         style = MaterialTheme.typography.labelLarge,
@@ -203,7 +236,7 @@ fun PinLockScreen(
                         .fillMaxWidth()
                         .widthIn(max = 360.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(keypadSpacing)
                 ) {
                     val rows = listOf(
                         listOf("1", "2", "3"),
@@ -221,7 +254,7 @@ fun PinLockScreen(
                                     "BIO" -> {
                                         Box(
                                             modifier = Modifier
-                                                .size(72.dp)
+                                                .size(keySize)
                                                 .clip(CircleShape)
                                                 .clickable(enabled = biometricReady) {
                                                     PinSecurityManager.authenticateBiometric(
@@ -248,9 +281,9 @@ fun PinLockScreen(
                                     "DEL" -> {
                                         Box(
                                             modifier = Modifier
-                                                .size(72.dp)
+                                                .size(keySize)
                                                 .clip(CircleShape)
-                                                .clickable {
+                                                .clickable(enabled = !isVerifying) {
                                                     if (entered.isNotEmpty()) {
                                                         entered = entered.dropLast(1)
                                                         errorMsg = null
@@ -269,17 +302,22 @@ fun PinLockScreen(
                                     else -> {
                                         Surface(
                                             modifier = Modifier
-                                                .size(72.dp)
+                                                .size(keySize)
                                                 .clip(CircleShape)
-                                                .clickable {
+                                                .clickable(enabled = !isVerifying) {
                                                     if (entered.length < 4) {
                                                         val next = entered + key
                                                         entered = next
                                                         errorMsg = null
                                                         if (next.length == 4) {
-                                                            if (!onVerifyPin(next)) {
-                                                                errorMsg = strings.wrongPin
-                                                                entered = ""
+                                                            isVerifying = true
+                                                            scope.launch {
+                                                                val ok = onVerifyPin(next)
+                                                                if (!ok) {
+                                                                    errorMsg = strings.wrongPin
+                                                                    entered = ""
+                                                                }
+                                                                isVerifying = false
                                                             }
                                                         }
                                                     }
