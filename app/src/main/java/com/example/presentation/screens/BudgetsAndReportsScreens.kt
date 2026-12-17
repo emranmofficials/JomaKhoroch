@@ -682,11 +682,50 @@ private fun HeroMonthlyBudgetCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    // Custom Canvas Bullseye Target + Green Arrow Artwork (Matching mockup!)
-                    Canvas(modifier = Modifier.size(64.dp)) {
+                    // Custom Canvas Bullseye Target + progress ring + Green Arrow Artwork (Matching mockup!)
+                    Canvas(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .semantics {
+                                contentDescription = if (progress != null) {
+                                    val pct = CurrencyFormatter.toLocalizedDigits(
+                                        progress.usagePercent.toString(), numerals
+                                    )
+                                    if (isBn) "বাজেটের $pct% ব্যবহৃত" else "$pct% of budget used"
+                                } else {
+                                    if (isBn) "বাজেট সেট করা হয়নি" else "Budget not set"
+                                }
+                            }
+                    ) {
                         val cx = size.width * 0.46f
                         val cy = size.height * 0.54f
                         val rOuter = size.minDimension * 0.40f
+
+                        // Progress ring around the target (draw-phase read: redraws only)
+                        val ringRadius = size.minDimension * 0.475f
+                        val ringStroke = 3.5.dp.toPx()
+                        val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
+                        val arcTopLeft = Offset(cx - ringRadius, cy - ringRadius)
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.28f),
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = arcTopLeft,
+                            size = arcSize,
+                            style = Stroke(width = ringStroke, cap = StrokeCap.Round)
+                        )
+                        if (animatedFraction > 0f) {
+                            drawArc(
+                                color = barColor,
+                                startAngle = -90f,
+                                sweepAngle = animatedFraction * 360f,
+                                useCenter = false,
+                                topLeft = arcTopLeft,
+                                size = arcSize,
+                                style = Stroke(width = ringStroke, cap = StrokeCap.Round)
+                            )
+                        }
 
                         // Soft shadow ellipse below target
                         drawOval(

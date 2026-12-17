@@ -532,24 +532,35 @@ fun TransactionDetailEditSheet(
                     keyboardType = KeyboardType.Decimal,
                     imeAction = ImeAction.Next
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (computedDue > 0L) finance.payableContainer
+                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = strings.remainingDue,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = CurrencyFormatter.formatPoisha(computedDue, numerals),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = PlusJakartaSansFont,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = if (computedDue > 0L) finance.payable else finance.income
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.remainingDue,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (computedDue > 0L) FontWeight.Bold else FontWeight.Medium,
+                            color = if (computedDue > 0L) finance.payable
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatPoisha(computedDue, numerals),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = PlusJakartaSansFont,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = if (computedDue > 0L) finance.payable else finance.income
+                        )
+                    }
                 }
             }
         }

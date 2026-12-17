@@ -698,7 +698,13 @@ fun TransactionsScreen(
                 }
             } else {
                 groupedByDate.forEach { (dateLabel, dayTxs) ->
-                    val dayVolume = dayTxs.sumOf { it.totalAmountPoisha }
+                    // Cash net for the day: inflows minus outflows (paid amounts).
+                    val dayNet = dayTxs.sumOf { tx ->
+                        when (tx.type) {
+                            "INCOME", "LENDING_REPAYMENT", "BORROWING_TAKEN" -> tx.paidAmountPoisha
+                            else -> -tx.paidAmountPoisha
+                        }
+                    }
 
                     item(key = "day_group_$dateLabel") {
                         Column(
@@ -740,14 +746,17 @@ fun TransactionsScreen(
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "${if (isBn) "মোট: " else "Total: "}${
-                                            CurrencyFormatter.formatPoisha(dayVolume, numerals)
+                                        text = "${if (isBn) "নেট: " else "Net: "}${
+                                            if (dayNet >= 0L) "+"
+                                            else "−"
+                                        }${
+                                            CurrencyFormatter.formatPoisha(kotlin.math.abs(dayNet), numerals)
                                         }",
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontFamily = PlusJakartaSansFont,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = finance.income
+                                        color = if (dayNet >= 0L) finance.income else finance.expense
                                     )
                                 }
                             }

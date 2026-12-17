@@ -1258,7 +1258,7 @@ private fun PremiumLoanCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onRepayClick),
+            .clickable(enabled = !settled, onClick = onRepayClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -1430,7 +1430,7 @@ private fun PremiumLoanCard(
                     Surface(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onRepayClick),
+                            .clickable(enabled = !settled, onClick = onRepayClick),
                         shape = RoundedCornerShape(50),
                         color = accent
                     ) {
