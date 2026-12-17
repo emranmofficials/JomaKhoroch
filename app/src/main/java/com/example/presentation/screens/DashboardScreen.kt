@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -75,6 +76,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -992,6 +994,26 @@ private fun DashboardHeroBalanceCard(
     val finance = LocalFinanceColors.current
     val isBn = language == AppLanguage.BANGLA
 
+    // Count-up animation for the hero balance (0 -> balance on first show,
+    // smoothly follows later changes). Long math keeps poisha exact.
+    var displayBalancePoisha by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(balancePoisha) {
+        val from = displayBalancePoisha
+        val to = balancePoisha
+        if (from != to) {
+            val startNanos = withFrameNanos { it }
+            val durationNanos = 800_000_000L
+            while (true) {
+                val elapsed = withFrameNanos { it } - startNanos
+                val p = (elapsed.toFloat() / durationNanos).coerceIn(0f, 1f)
+                val eased = 1.0 - (1.0 - p) * (1.0 - p) * (1.0 - p)
+                displayBalancePoisha = from + ((to - from).toDouble() * eased).toLong()
+                if (p >= 1f) break
+            }
+            displayBalancePoisha = to
+        }
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -1188,7 +1210,7 @@ private fun DashboardHeroBalanceCard(
                         val hiddenDesc = if (isBn) "ব্যালেন্স গোপন করা আছে" else "Balance hidden"
                         Text(
                             text = if (isHidden) "৳ ••••••"
-                            else CurrencyFormatter.formatPoisha(balancePoisha, numerals),
+                            else CurrencyFormatter.formatPoisha(displayBalancePoisha, numerals),
                             style = MaterialTheme.typography.displaySmall.copy(
                                 fontFamily = PlusJakartaSansFont,
                                 fontSize = 33.sp,
@@ -1207,9 +1229,10 @@ private fun DashboardHeroBalanceCard(
                     Spacer(Modifier.height(5.dp))
                     Row(
                         modifier = Modifier
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(50))
                             .clickable(onClick = onToggleHide)
-                            .padding(vertical = 3.dp, horizontal = 2.dp)
+                            .padding(vertical = 6.dp, horizontal = 8.dp)
                             .testTag("toggle_hide_balance_button"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)

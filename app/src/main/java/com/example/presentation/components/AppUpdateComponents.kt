@@ -467,7 +467,7 @@ fun AppUpdateDetailsDialog(
 
     FormModalSheet(
         title = if (isBn) "নতুন আপডেট প্রস্তুত!" else "New Update Available!",
-        subtitle = release.releaseTitle.ifBlank { "জমাখরচ v${release.versionName}" },
+        subtitle = release.releaseTitle.ifBlank { if (isBn) "জমাখরচ v${release.versionName}" else "JomaKhoroch v${release.versionName}" },
         headerIcon = Icons.Filled.SystemUpdate,
         accentColor = MaterialTheme.colorScheme.primary,
         accentContainerColor = finance.incomeContainer,

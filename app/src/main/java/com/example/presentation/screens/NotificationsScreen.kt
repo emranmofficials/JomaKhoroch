@@ -184,7 +184,7 @@ fun NotificationsScreen(
                 it.type == NotificationAlertType.LOAN_DUE || it.type == NotificationAlertType.SHOP_DUE
             }
             AlertFilterTab.REMINDERS -> allAlerts.filter {
-                it.type == NotificationAlertType.TASK_REMINDER || it.type == NotificationAlertType.APP_UPDATE
+                it.type == NotificationAlertType.TASK_REMINDER
             }
         }
     }
@@ -219,9 +219,9 @@ fun NotificationsScreen(
                             ),
                             shape = RoundedCornerShape(50)
                         ) {
-                            val countStr = CurrencyFormatter.toLocalizedDigits(allAlerts.size.toString(), numerals)
+                            val countStr = CurrencyFormatter.toLocalizedDigits(filteredAlerts.size.toString(), numerals)
                             Text(
-                                text = if (isBn) "$countStr টি" else "$countStr",
+                                text = if (isBn) "$countStr টি" else if (filteredAlerts.size == 1) "$countStr alert" else "$countStr alerts",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (urgentCount > 0) finance.expense else MaterialTheme.colorScheme.primary,

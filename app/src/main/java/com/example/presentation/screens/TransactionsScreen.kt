@@ -1374,13 +1374,17 @@ private fun AuditLogDialog(
     val language = LocalLanguage.current
     val numerals = LocalNumeralStyle.current
     val finance = LocalFinanceColors.current
+    val isBn = language == AppLanguage.BANGLA
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings.auditHistory, fontWeight = FontWeight.Bold) },
         text = {
             if (logs.isEmpty()) {
-                Text(strings.noTransactionsYet, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    if (isBn) "কোনো পরিবর্তনের ইতিহাস নেই" else "No change history yet",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -1393,6 +1397,19 @@ private fun AuditLogDialog(
                             "DELETE" -> finance.expense to finance.expenseContainer
                             "EDIT" -> finance.payable to finance.payableContainer
                             else -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.primaryContainer
+                        }
+                        val actionLabel = when (log.action) {
+                            "DELETE" -> if (isBn) "মুছে ফেলা" else "Deleted"
+                            "EDIT" -> if (isBn) "সম্পাদনা" else "Edited"
+                            "CREATE" -> if (isBn) "তৈরি" else "Created"
+                            else -> log.action
+                        }
+                        val entityLabel = when (log.entityType) {
+                            "TRANSACTION" -> if (isBn) "লেনদেন" else "Transaction"
+                            "SHOP_PURCHASE" -> if (isBn) "দোকানের কেনাকাটা" else "Shop purchase"
+                            "SHOP_DUE_PAYMENT" -> if (isBn) "বাকি পরিশোধ" else "Due payment"
+                            "LOAN" -> if (isBn) "ধার-দেনা" else "Loan"
+                            else -> log.entityType
                         }
                         Card(
                             shape = MaterialTheme.shapes.medium,
@@ -1407,7 +1424,7 @@ private fun AuditLogDialog(
                                 ) {
                                     Surface(color = chipBg, shape = RoundedCornerShape(50)) {
                                         Text(
-                                            text = "${log.action} • ${log.entityType}",
+                                            text = "$actionLabel • $entityLabel",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = chipColor,
@@ -1428,8 +1445,8 @@ private fun AuditLogDialog(
                                     )
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                Text("Before: ${log.previousSnapshot}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("After: ${log.newSnapshot}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
+                                Text("${if (isBn) "আগে" else "Before"}: ${log.previousSnapshot}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${if (isBn) "পরে" else "After"}: ${log.newSnapshot}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
