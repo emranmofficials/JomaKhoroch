@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,7 +61,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.LocalAppStrings
@@ -513,6 +516,59 @@ fun TransactionDetailEditSheet(
             }
         }
     ) {
+        // Mockup-style centered amount hero (live from the total field below)
+        val heroCategory = categories.firstOrNull { it.id == selectedCategoryId }
+        val heroTitle = heroCategory?.let { if (isBn) it.nameBn else it.nameEn }
+            ?: when (txType) {
+                LedgerTransactionType.INCOME -> strings.incomeLabel
+                LedgerTransactionType.EXPENSE -> strings.expenseLabel
+                LedgerTransactionType.SHOP_PURCHASE -> if (isBn) "দোকানের কেনাকাটা" else "Shop purchase"
+                LedgerTransactionType.SHOP_DUE_PAYMENT -> strings.shopDueLabel
+                LedgerTransactionType.LENDING_GIVEN -> if (isBn) "ধার দেওয়া" else "Lending given"
+                LedgerTransactionType.LENDING_REPAYMENT -> if (isBn) "ধার ফেরত" else "Lending repaid"
+                LedgerTransactionType.BORROWING_TAKEN -> if (isBn) "ধার নেওয়া" else "Borrowing taken"
+                LedgerTransactionType.BORROWING_REPAYMENT -> if (isBn) "ধার পরিশোধ" else "Borrowing repaid"
+            }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = heroTitle,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "${if (isIncomeLike) "+" else "−"}${CurrencyFormatter.formatPoisha(parsedTotal, numerals)}",
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontFamily = PlusJakartaSansFont,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.ExtraBold
+                ),
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = if (txType == LedgerTransactionType.SHOP_PURCHASE) {
+                    "${strings.totalPrice}: ${CurrencyFormatter.formatPoisha(parsedTotal, numerals)} • ${strings.paidAmount}: ${CurrencyFormatter.formatPoisha(parsedPaid, numerals)}"
+                } else {
+                    DateUtils.formatDate(selectedDateMillis, language, numerals)
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
         HeroAmountInputCard(
             label = if (txType == LedgerTransactionType.SHOP_PURCHASE) strings.totalPrice else strings.amount,
             value = totalText,
@@ -542,24 +598,57 @@ fun TransactionDetailEditSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = strings.remainingDue,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (computedDue > 0L) FontWeight.Bold else FontWeight.Medium,
-                            color = if (computedDue > 0L) finance.payable
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.remainingDue,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (computedDue > 0L) FontWeight.Bold else FontWeight.Medium,
+                                color = if (computedDue > 0L) finance.payable
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (computedDue > 0L) {
+                                Text(
+                                    text = if (isBn) "আংশিক পরিশোধিত" else "Partially paid",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                         Text(
                             text = CurrencyFormatter.formatPoisha(computedDue, numerals),
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = PlusJakartaSansFont,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = if (computedDue > 0L) finance.payable else finance.income
+                            color = if (computedDue > 0L) finance.payable else finance.income,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        if (computedDue > 0L) {
+                            Spacer(Modifier.width(10.dp))
+                            Surface(
+                                onClick = {
+                                    paidText = CurrencyFormatter.poishaToPlainInput(parsedTotal)
+                                    errorMsg = null
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surface
+                            ) {
+                                Text(
+                                    text = if (isBn) "পরিশোধ করুন" else "Pay now",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = finance.payable,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }

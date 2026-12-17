@@ -404,34 +404,118 @@ fun TransactionsScreen(
                 )
             }
 
-            // 3. 2-Column Income & Expense Summary Cards (Matching mockup with circular arrow + bottom comparison strip)
+            // 3. Single Summary Card: Income | Expense | Net (mockup v2), tap columns to filter
             item(key = "tx_summary_cards") {
-                Row(
+                val netFiltered = filteredInflow - filteredOutflow
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.8.dp)
                 ) {
-                    LedgerSummaryMetricCard(
-                        title = strings.totalIncome,
-                        amountPoisha = filteredInflow,
-                        deltaText = incomeDeltaNote,
-                        isIncome = true,
-                        onClick = {
-                            filter = if (filter == LedgerFilter.INCOME) LedgerFilter.ALL else LedgerFilter.INCOME
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    LedgerSummaryMetricCard(
-                        title = strings.totalExpense,
-                        amountPoisha = filteredOutflow,
-                        deltaText = expenseDeltaNote,
-                        isIncome = false,
-                        onClick = {
-                            filter = if (filter == LedgerFilter.EXPENSE) LedgerFilter.ALL else LedgerFilter.EXPENSE
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (filter == LedgerFilter.INCOME) finance.incomeContainer
+                                        else Color.Transparent
+                                    )
+                                    .clickable {
+                                        filter = if (filter == LedgerFilter.INCOME) LedgerFilter.ALL else LedgerFilter.INCOME
+                                    }
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = strings.totalIncome,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = CurrencyFormatter.formatPoisha(filteredInflow, numerals),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = finance.income,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (filter == LedgerFilter.EXPENSE) finance.expenseContainer
+                                        else Color.Transparent
+                                    )
+                                    .clickable {
+                                        filter = if (filter == LedgerFilter.EXPENSE) LedgerFilter.ALL else LedgerFilter.EXPENSE
+                                    }
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = strings.totalExpense,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = CurrencyFormatter.formatPoisha(filteredOutflow, numerals),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = finance.expense,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = if (isBn) "নেট" else "Net",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "${
+                                        if (netFiltered >= 0L) "+" else "−"
+                                    }${CurrencyFormatter.formatPoisha(kotlin.math.abs(netFiltered), numerals)}",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "$incomeDeltaNote • $expenseDeltaNote",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
 
