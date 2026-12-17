@@ -2,6 +2,19 @@
 
 All notable changes to **JomaKhoroch (জমাখরচ)** are documented in this file.
 
+## [1.6.1] - In-App Updates & Code Cleanup
+
+### Added
+- **In-App Update Install:** Updates now download inside the app with a progress bar, are verified against the release SHA-256 checksums, and hand off to the system installer — no browser round-trip. First use asks for the "install unknown apps" permission, then one tap installs.
+- **Budget Progress Ring Semantics:** Hero budget card announces usage percentage to TalkBack.
+
+### Removed
+- **Dead Code:** 13 unused UI components and 5 unused functions (~1,170 lines) deleted, including the old PremiumComponents library leftovers and three unused DAO queries.
+
+### Improved
+- **Unified Percent Change:** Dashboard and Transactions now share `CurrencyFormatter.percentChange` (rounded), so the same month-over-month data shows identical percentages everywhere.
+- **Localization:** Export/backup/restore error fallbacks and the About subtitle now render correctly in both Bangla and English.
+
 ## [1.6.0] - Full UI Redesign
 
 ### Added
