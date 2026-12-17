@@ -276,7 +276,7 @@ fun TransactionsScreen(
 
         fun formatDelta(cur: Long, prev: Long, fallbackCount: Int, isIncomeCard: Boolean): String {
             if (prev > 0L) {
-                val pct = (((cur - prev).toDouble() / prev.toDouble()) * 100.0).roundToInt()
+                val pct = CurrencyFormatter.percentChange(cur, prev)
                 val arrow = if (pct >= 0) "↑" else "↓"
                 val sign = if (pct >= 0) "+" else "-"
                 val digits = CurrencyFormatter.toLocalizedDigits("${abs(pct)}%", numerals)
@@ -1006,120 +1006,6 @@ private data class QuadMetric(
     val inCount: Int,
     val outCount: Int
 )
-
-@Composable
-private fun LedgerSummaryMetricCard(
-    title: String,
-    amountPoisha: Long,
-    deltaText: String,
-    isIncome: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val numerals = LocalNumeralStyle.current
-    val finance = LocalFinanceColors.current
-    val isDark = finance.isDark
-
-    val containerBg = if (isIncome) {
-        if (isDark) Color(0xFF122C21) else Color(0xFFE5F5E7)
-    } else {
-        if (isDark) Color(0xFF31191A) else Color(0xFFFDE9E8)
-    }
-    val borderColor = if (isIncome) {
-        if (isDark) Color(0xFF234D3C) else Color(0xFFBFE2C6)
-    } else {
-        if (isDark) Color(0xFF5A2C2C) else Color(0xFFF4C5C2)
-    }
-    val badgeBg = if (isIncome) Color(0xFF0E964A) else Color(0xFFC62828)
-    val amountColor = if (isIncome) {
-        if (isDark) Color(0xFF63E09C) else Color(0xFF0B5D30)
-    } else {
-        if (isDark) Color(0xFFFF8680) else Color(0xFFB71C1C)
-    }
-    val stripBg = if (isIncome) {
-        if (isDark) Color(0xFF183A2B) else Color(0xFFD7EEDA)
-    } else {
-        if (isDark) Color(0xFF422224) else Color(0xFFFAD8D6)
-    }
-
-    Card(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = containerBg),
-        border = BorderStroke(1.dp, borderColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.8.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 11.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(badgeBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isIncome) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
-                        contentDescription = title,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(1.dp))
-                    Text(
-                        text = CurrencyFormatter.formatPoisha(amountPoisha, numerals),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = PlusJakartaSansFont,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = amountColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = stripBg,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = deltaText,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.8.sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = amountColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun LedgerTypePill(

@@ -451,10 +451,6 @@ class JomaKhorochViewModel(
         super.onCleared()
     }
 
-    fun markSplashCompleted() {
-        splashCompletedState.value = true
-    }
-
     private val bookScopedFlow: Flow<BookScopedData> = combine(
         prefsRepo.preferencesFlow,
         selectedBudgetMonth
@@ -1676,15 +1672,6 @@ class JomaKhorochViewModel(
                     onDone()
                 }
         }
-
-    fun completeOnboarding(openingBalancePoisha: Long?) = viewModelScope.launch {
-        if (openingBalancePoisha != null && openingBalancePoisha > 0L) {
-            val bookId = uiState.value.activeNotebook?.id ?: prefsRepo.preferencesFlow.first().activeNotebookId
-            repo.updateNotebookOpeningBalance(bookId, openingBalancePoisha)
-        }
-        prefsRepo.setOnboardingCompleted(true)
-        scheduleCloudSync()
-    }
 
     companion object {
         fun factory(

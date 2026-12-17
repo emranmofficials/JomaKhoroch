@@ -2031,7 +2031,7 @@ private fun formatMoMDelta(
     numerals: com.example.core.localization.NumeralStyle
 ): String? {
     if (previous <= 0L) return null
-    val pct = (((current - previous).toDouble() / previous.toDouble()) * 100.0).toInt()
+    val pct = CurrencyFormatter.percentChange(current, previous)
     val sign = if (pct >= 0) "+" else "-"
     val arrow = if (pct >= 0) "↑" else "↓"
     val formattedPct = CurrencyFormatter.toLocalizedDigits("${abs(pct)}%", numerals)

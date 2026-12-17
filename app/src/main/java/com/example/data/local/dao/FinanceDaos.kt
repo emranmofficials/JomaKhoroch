@@ -150,9 +150,6 @@ interface TransactionDao {
     @Query("SELECT * FROM transaction_items ORDER BY id ASC")
     suspend fun getAllItemsOnce(): List<TransactionItemEntity>
 
-    @Query("SELECT * FROM transaction_items WHERE transactionId IN (:txIds)")
-    suspend fun getItemsForTransactionsOnce(txIds: List<Long>): List<TransactionItemEntity>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItems(items: List<TransactionItemEntity>)
 
@@ -240,9 +237,6 @@ interface SystemDao {
     @Query("SELECT * FROM backup_history ORDER BY createdAt DESC LIMIT 30")
     fun observeBackupHistory(): Flow<List<BackupHistoryEntity>>
 
-    @Query("SELECT * FROM backup_history ORDER BY id ASC")
-    suspend fun getAllBackupHistoryOnce(): List<BackupHistoryEntity>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBackupHistory(item: BackupHistoryEntity): Long
 
@@ -258,6 +252,4 @@ interface SystemDao {
     @Query("DELETE FROM audit_logs")
     suspend fun deleteAllAuditLogs()
 
-    @Query("DELETE FROM backup_history")
-    suspend fun deleteAllBackupHistory()
 }

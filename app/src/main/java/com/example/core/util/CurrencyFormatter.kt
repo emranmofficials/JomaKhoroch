@@ -1,6 +1,7 @@
 package com.example.core.util
 
 import com.example.core.localization.NumeralStyle
+import kotlin.math.roundToInt
 import kotlin.math.abs
 
 object CurrencyFormatter {
@@ -153,6 +154,15 @@ object CurrencyFormatter {
         require(quantityMillis > 0L) { "Quantity must be positive" }
         require(unitPricePoisha >= 0L) { "Unit price cannot be negative" }
         return (quantityMillis * unitPricePoisha + 500L) / 1000L
+    }
+
+    /**
+     * Rounded percentage change from [previousPoisha] to [currentPoisha].
+     * Returns 0 when there is no previous baseline to compare against.
+     */
+    fun percentChange(currentPoisha: Long, previousPoisha: Long): Int {
+        if (previousPoisha <= 0L) return 0
+        return (((currentPoisha - previousPoisha).toDouble() / previousPoisha.toDouble()) * 100.0).roundToInt()
     }
 
     fun poishaToPlainInput(poisha: Long): String {
