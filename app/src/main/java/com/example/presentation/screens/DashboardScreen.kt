@@ -975,6 +975,8 @@ private fun DashboardHeroCanopyAndBalance(
             // Row 3: Overlapping Hero Deep Emerald Balance Card with Wallet + Coins Art & Gold Ribbon
             DashboardHeroBalanceCard(
                 balancePoisha = uiState.financialSummary.currentCashBalancePoisha,
+                monthIncomePoisha = uiState.currentMonthIncomePoisha,
+                monthExpensePoisha = uiState.currentMonthExpensePoisha,
                 hidden = hidden,
                 onToggleHide = onToggleHideBalance
             )
@@ -985,6 +987,8 @@ private fun DashboardHeroCanopyAndBalance(
 @Composable
 private fun DashboardHeroBalanceCard(
     balancePoisha: Long,
+    monthIncomePoisha: Long,
+    monthExpensePoisha: Long,
     hidden: Boolean,
     onToggleHide: () -> Unit
 ) {
@@ -995,7 +999,7 @@ private fun DashboardHeroBalanceCard(
     val isBn = language == AppLanguage.BANGLA
 
     // Count-up animation for the hero balance (0 -> balance on first show,
-    // smoothly follows later changes). Long math keeps poisha exact.
+    // smoothly follows later changes). Long/Double math keeps poisha exact.
     var displayBalancePoisha by remember { mutableLongStateOf(0L) }
     LaunchedEffect(balancePoisha) {
         val from = displayBalancePoisha
@@ -1014,246 +1018,134 @@ private fun DashboardHeroBalanceCard(
         }
     }
 
+    val netPoisha = monthIncomePoisha - monthExpensePoisha
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("hero_balance_card"),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = if (finance.isDark) Color(0xFF0C3A2C) else DeepEmerald),
-        border = BorderStroke(
-            width = 1.4.dp,
-            brush = Brush.linearGradient(
-                colors = if (finance.isDark) {
-                    listOf(Color(0xFF4BE0A0).copy(alpha = 0.65f), finance.goldAccent.copy(alpha = 0.90f))
-                } else {
-                    listOf(Color(0xFF5FC68E).copy(alpha = 0.72f), WarmGold.copy(alpha = 0.85f))
-                }
-            )
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (finance.isDark) 6.dp else 5.dp)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = if (finance.isDark) {
-                            listOf(Color(0xFF105D42), Color(0xFF0A392B), Color(0xFF051E17))
-                        } else {
-                            listOf(Color(0xFF0E6E47), DeepEmerald, DarkGreen)
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (isBn) "বর্তমান ব্যালেন্স" else strings.cashBalance,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                IconButton(
+                    onClick = onToggleHide,
+                    modifier = Modifier.testTag("toggle_hide_balance_button")
+                ) {
+                    Icon(
+                        imageVector = if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = if (isBn) "ব্যালেন্স দেখান বা লুকান" else "Toggle balance visibility",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            AnimatedContent(
+                targetState = hidden,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                label = "hero_balance_anim"
+            ) { isHidden ->
+                val hiddenDesc = if (isBn) "ব্যালেন্স গোপন করা আছে" else "Balance hidden"
+                Text(
+                    text = if (isHidden) "৳ ••••••"
+                    else CurrencyFormatter.formatPoisha(displayBalancePoisha, numerals),
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontFamily = PlusJakartaSansFont,
+                        fontSize = 33.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            if (isHidden) contentDescription = hiddenDesc
                         }
-                    )
-                )
-        ) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                // Ascending translucent bars + growth arrow with arrowhead on the right
-                val barWidth = 10.dp.toPx()
-                val gap = 6.dp.toPx()
-                val baseX = size.width - 96.dp.toPx()
-                val baseY = size.height - 26.dp.toPx()
-                val heights = listOf(18f, 28f, 38f, 52f, 68f)
-                heights.forEachIndexed { idx, h ->
-                    val barH = h.dp.toPx().coerceAtMost(size.height * 0.58f)
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = 0.10f),
-                        topLeft = Offset(baseX + idx * (barWidth + gap), baseY - barH),
-                        size = Size(barWidth, barH),
-                        cornerRadius = CornerRadius(4.dp.toPx())
-                    )
-                }
-
-                // Growth arrow curve + crisp arrowhead tip
-                val tipX = size.width - 18.dp.toPx()
-                val tipY = baseY - 82.dp.toPx()
-                val arrowPath = Path().apply {
-                    moveTo(baseX - 2.dp.toPx(), baseY - 28.dp.toPx())
-                    quadraticTo(
-                        baseX + 40.dp.toPx(),
-                        baseY - 46.dp.toPx(),
-                        tipX,
-                        tipY
-                    )
-                }
-                drawPath(
-                    path = arrowPath,
-                    color = Color.White.copy(alpha = 0.18f),
-                    style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
-                val arrowHead = Path().apply {
-                    moveTo(tipX, tipY)
-                    lineTo(tipX - 11.dp.toPx(), tipY + 2.dp.toPx())
-                    moveTo(tipX, tipY)
-                    lineTo(tipX - 3.dp.toPx(), tipY + 11.dp.toPx())
-                }
-                drawPath(
-                    path = arrowHead,
-                    color = Color.White.copy(alpha = 0.20f),
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
-
-                // Flowing Warm Gold bottom-right curved ribbon
-                val ribbon = Path().apply {
-                    moveTo(size.width * 0.42f, size.height)
-                    quadraticTo(
-                        size.width * 0.80f,
-                        size.height * 0.90f,
-                        size.width,
-                        size.height * 0.50f
-                    )
-                    lineTo(size.width, size.height)
-                    close()
-                }
-                drawPath(
-                    path = ribbon,
-                    brush = Brush.linearGradient(
-                        colors = listOf(WarmGold.copy(alpha = 0.82f), SoftGold, WarmGold)
-                    )
+                        .testTag("hero_cash_balance_value")
                 )
             }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Custom Drawn 3D-Shaded Emerald Wallet + Gold Coins Artwork (Matching mockup left emblem!)
-                Canvas(modifier = Modifier.size(width = 82.dp, height = 74.dp)) {
-                    val w = size.width
-                    val h = size.height
-
-                    // Ground soft shadow
-                    drawOval(
-                        color = Color.Black.copy(alpha = 0.28f),
-                        topLeft = Offset(w * 0.04f, h * 0.84f),
-                        size = Size(w * 0.86f, h * 0.14f)
-                    )
-
-                    // Gold coin peeking out top of wallet
-                    drawCircle(
-                        brush = Brush.linearGradient(listOf(SoftGold, WarmGold)),
-                        radius = w * 0.23f,
-                        center = Offset(w * 0.50f, h * 0.25f)
-                    )
-                    drawCircle(
-                        color = Color(0xFFB5822A),
-                        radius = w * 0.17f,
-                        center = Offset(w * 0.50f, h * 0.25f),
-                        style = Stroke(width = 1.6.dp.toPx())
-                    )
-
-                    // Wallet back flap
-                    drawRoundRect(
-                        color = Color(0xFF07492E),
-                        topLeft = Offset(w * 0.12f, h * 0.23f),
-                        size = Size(w * 0.76f, h * 0.62f),
-                        cornerRadius = CornerRadius(12.dp.toPx())
-                    )
-
-                    // Wallet main front emerald leather body
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(Color(0xFF18A65E), Color(0xFF0B6E3E))
-                        ),
-                        topLeft = Offset(w * 0.10f, h * 0.29f),
-                        size = Size(w * 0.76f, h * 0.58f),
-                        cornerRadius = CornerRadius(12.dp.toPx())
-                    )
-                    drawRoundRect(
-                        color = SoftGold.copy(alpha = 0.45f),
-                        topLeft = Offset(w * 0.10f, h * 0.29f),
-                        size = Size(w * 0.76f, h * 0.58f),
-                        cornerRadius = CornerRadius(12.dp.toPx()),
-                        style = Stroke(width = 1.1.dp.toPx())
-                    )
-
-                    // Wallet clasp tab on right + gold button
-                    drawRoundRect(
-                        color = Color(0xFF0A5533),
-                        topLeft = Offset(w * 0.64f, h * 0.47f),
-                        size = Size(w * 0.28f, h * 0.24f),
-                        cornerRadius = CornerRadius(6.dp.toPx())
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(listOf(SoftGold, WarmGold)),
-                        radius = 4.8.dp.toPx(),
-                        center = Offset(w * 0.77f, h * 0.59f)
-                    )
-
-                    // Two small stacked gold coins at bottom-left
-                    drawOval(
-                        brush = Brush.horizontalGradient(listOf(WarmGold, SoftGold)),
-                        topLeft = Offset(w * 0.02f, h * 0.73f),
-                        size = Size(w * 0.27f, h * 0.15f)
-                    )
-                    drawOval(
-                        brush = Brush.horizontalGradient(listOf(SoftGold, WarmGold)),
-                        topLeft = Offset(w * 0.14f, h * 0.81f),
-                        size = Size(w * 0.29f, h * 0.15f)
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
-                        text = if (isBn) "বর্তমান ব্যালেন্স" else strings.cashBalance,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.92f)
+                        text = strings.totalIncome,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
-                    AnimatedContent(
-                        targetState = hidden,
-                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
-                        label = "hero_balance_anim"
-                    ) { isHidden ->
-                        val hiddenDesc = if (isBn) "ব্যালেন্স গোপন করা আছে" else "Balance hidden"
-                        Text(
-                            text = if (isHidden) "৳ ••••••"
-                            else CurrencyFormatter.formatPoisha(displayBalancePoisha, numerals),
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontFamily = PlusJakartaSansFont,
-                                fontSize = 33.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .semantics {
-                                    if (isHidden) contentDescription = hiddenDesc
-                                }
-                                .testTag("hero_cash_balance_value")
-                        )
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onToggleHide)
-                            .padding(vertical = 6.dp, horizontal = 8.dp)
-                            .testTag("toggle_hide_balance_button"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = if (isBn) "ব্যালেন্স দেখান বা লুকান" else "Toggle balance visibility",
-                            tint = Color.White.copy(alpha = 0.92f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = if (isBn) {
-                                if (hidden) "ব্যালেন্স দেখান" else "দেখান / লুকান"
-                            } else {
-                                if (hidden) "Show Balance" else "Show / Hide"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.92f),
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    Text(
+                        text = if (hidden) "৳ ••••" else CurrencyFormatter.formatPoisha(monthIncomePoisha, numerals),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = finance.income,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = strings.totalExpense,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (hidden) "৳ ••••" else CurrencyFormatter.formatPoisha(monthExpensePoisha, numerals),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = finance.expense,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = if (isBn) "নেট" else "Net",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (hidden) "৳ ••••" else "${
+                            if (netPoisha >= 0L) "+" else "−"
+                        }${CurrencyFormatter.formatPoisha(kotlin.math.abs(netPoisha), numerals)}",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

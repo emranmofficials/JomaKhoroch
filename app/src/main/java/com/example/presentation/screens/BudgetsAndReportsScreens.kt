@@ -615,6 +615,7 @@ private fun HeroMonthlyBudgetCard(
     val strings = LocalAppStrings.current
     val language = LocalLanguage.current
     val numerals = LocalNumeralStyle.current
+    val finance = LocalFinanceColors.current
     val isBn = language == AppLanguage.BANGLA
 
     val animatedFraction by animateFloatAsState(
@@ -622,11 +623,36 @@ private fun HeroMonthlyBudgetCard(
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "hero_budget_progress"
     )
-    val barColor = when (progress?.status) {
-        BudgetStatus.EXCEEDED -> Color(0xFFF87171)
+    val statusColor = when (progress?.status) {
+        BudgetStatus.EXCEEDED -> finance.expense
         BudgetStatus.WARNING -> WarmGold
-        else -> Color(0xFF7DE264)
+        else -> finance.income
     }
+    val statusContainer = when (progress?.status) {
+        BudgetStatus.EXCEEDED -> finance.expenseContainer
+        BudgetStatus.WARNING -> finance.goldContainer
+        else -> finance.incomeContainer
+    }
+    val statusTextColor = when (progress?.status) {
+        BudgetStatus.EXCEEDED -> finance.expense
+        BudgetStatus.WARNING -> Color(0xFF8C561B)
+        else -> finance.income
+    }
+    val statusLabel = when (progress?.status) {
+        BudgetStatus.EXCEEDED -> if (isBn) "সীমা ছাড়িয়েছে" else "Exceeded"
+        BudgetStatus.WARNING -> if (isBn) "সতর্কতা সীমায়" else "Near limit"
+        BudgetStatus.HEALTHY -> if (isBn) "স্বাস্থ্যকর" else "On track"
+        null -> if (isBn) "বাজেট সেট করুন" else "Set a budget"
+    }
+    val percentText = "${
+        CurrencyFormatter.toLocalizedDigits((progress?.usagePercent ?: 0).toString(), numerals)
+    }%"
+    val ringDescription = if (progress != null) {
+        if (isBn) "বাজেটের $percentText ব্যবহৃত" else "$percentText of budget used"
+    } else {
+        if (isBn) "বাজেট সেট করা হয়নি" else "Budget not set"
+    }
+    val ringTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
 
     Card(
         modifier = Modifier
@@ -635,304 +661,146 @@ private fun HeroMonthlyBudgetCard(
             .clickable(onClick = onSetOrEditBudget)
             .testTag("hero_monthly_budget_card"),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = DeepEmerald),
-        border = BorderStroke(1.2.dp, WarmGold.copy(alpha = 0.65f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color(0xFF0E6843), DeepEmerald, DarkGreen)
-                    )
-                )
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Flowing Warm Gold bottom-right curved ribbon matching mockup
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val ribbon = Path().apply {
-                    moveTo(size.width * 0.42f, size.height)
-                    quadraticTo(
-                        size.width * 0.80f,
-                        size.height * 0.92f,
-                        size.width,
-                        size.height * 0.56f
-                    )
-                    lineTo(size.width, size.height)
-                    close()
-                }
-                drawPath(
-                    path = ribbon,
-                    brush = Brush.linearGradient(
-                        colors = listOf(WarmGold.copy(alpha = 0.72f), SoftGold.copy(alpha = 0.94f))
-                    )
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Box(
+                modifier = Modifier.size(116.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Row(
+                Canvas(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                        .fillMaxSize()
+                        .semantics { contentDescription = ringDescription }
                 ) {
-                    // Custom Canvas Bullseye Target + progress ring + Green Arrow Artwork (Matching mockup!)
-                    Canvas(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .semantics {
-                                contentDescription = if (progress != null) {
-                                    val pct = CurrencyFormatter.toLocalizedDigits(
-                                        progress.usagePercent.toString(), numerals
-                                    )
-                                    if (isBn) "বাজেটের $pct% ব্যবহৃত" else "$pct% of budget used"
-                                } else {
-                                    if (isBn) "বাজেট সেট করা হয়নি" else "Budget not set"
-                                }
-                            }
-                    ) {
-                        val cx = size.width * 0.46f
-                        val cy = size.height * 0.54f
-                        val rOuter = size.minDimension * 0.40f
-
-                        // Progress ring around the target (draw-phase read: redraws only)
-                        val ringRadius = size.minDimension * 0.475f
-                        val ringStroke = 3.5.dp.toPx()
-                        val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
-                        val arcTopLeft = Offset(cx - ringRadius, cy - ringRadius)
+                    val strokePx = 11.dp.toPx()
+                    val diameter = size.minDimension - strokePx
+                    val arcTopLeft = Offset(strokePx / 2f, strokePx / 2f)
+                    val arcSize = Size(diameter, diameter)
+                    drawArc(
+                        color = ringTrackColor,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                    if (animatedFraction > 0f) {
                         drawArc(
-                            color = Color.White.copy(alpha = 0.28f),
-                            startAngle = 0f,
-                            sweepAngle = 360f,
+                            color = statusColor,
+                            startAngle = -90f,
+                            sweepAngle = animatedFraction * 360f,
                             useCenter = false,
                             topLeft = arcTopLeft,
                             size = arcSize,
-                            style = Stroke(width = ringStroke, cap = StrokeCap.Round)
-                        )
-                        if (animatedFraction > 0f) {
-                            drawArc(
-                                color = barColor,
-                                startAngle = -90f,
-                                sweepAngle = animatedFraction * 360f,
-                                useCenter = false,
-                                topLeft = arcTopLeft,
-                                size = arcSize,
-                                style = Stroke(width = ringStroke, cap = StrokeCap.Round)
-                            )
-                        }
-
-                        // Soft shadow ellipse below target
-                        drawOval(
-                            color = Color.Black.copy(alpha = 0.25f),
-                            topLeft = Offset(cx - rOuter * 0.9f, cy + rOuter * 0.78f),
-                            size = Size(rOuter * 1.8f, rOuter * 0.34f)
-                        )
-                        // Outer Red Ring
-                        drawCircle(color = Color(0xFFE53935), radius = rOuter, center = Offset(cx, cy))
-                        // White Ring
-                        drawCircle(color = Color.White, radius = rOuter * 0.72f, center = Offset(cx, cy))
-                        // Inner Red Ring
-                        drawCircle(color = Color(0xFFE53935), radius = rOuter * 0.45f, center = Offset(cx, cy))
-                        // Bullseye White Core
-                        drawCircle(color = Color.White, radius = rOuter * 0.19f, center = Offset(cx, cy))
-
-                        // Emerald Arrow hitting center from top-right
-                        val tailX = size.width * 0.90f
-                        val tailY = size.height * 0.12f
-                        drawLine(
-                            color = Color(0xFF4ADE80),
-                            start = Offset(cx, cy),
-                            end = Offset(tailX, tailY),
-                            strokeWidth = 3.2.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                        // Arrow fletching feathers
-                        drawLine(
-                            color = Color(0xFF86EFAC),
-                            start = Offset(tailX - 8.dp.toPx(), tailY + 7.dp.toPx()),
-                            end = Offset(tailX - 2.dp.toPx(), tailY - 4.dp.toPx()),
-                            strokeWidth = 3.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = Color(0xFF22C55E),
-                            start = Offset(tailX - 8.dp.toPx(), tailY + 7.dp.toPx()),
-                            end = Offset(tailX + 3.dp.toPx(), tailY + 4.dp.toPx()),
-                            strokeWidth = 3.dp.toPx(),
-                            cap = StrokeCap.Round
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
                         )
                     }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = percentText,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = PlusJakartaSansFont,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = if (isBn) "ব্যবহৃত" else "Used",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
 
-                    // Middle Column: মাসিক বাজেট + Total Limit + বাকি আছে pill
-                    Column(
-                        modifier = Modifier.weight(1.15f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = strings.monthlyBudget,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (progress != null) {
+                    Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = strings.monthlyBudget,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.88f),
-                            maxLines = 1
-                        )
-                        Text(
-                            text = if (progress != null) {
-                                CurrencyFormatter.formatPoisha(progress.limitPoisha, numerals)
-                            } else {
-                                if (isBn) "+ সেট করুন" else "+ Set Limit"
-                            },
+                            text = CurrencyFormatter.formatPoisha(progress.spentPoisha, numerals),
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontFamily = PlusJakartaSansFont,
-                                fontSize = 23.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Text(
+                            text = " / ${CurrencyFormatter.formatPoisha(progress.limitPoisha, numerals)}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(2.dp))
-                        val remBg = when (progress?.status) {
-                            BudgetStatus.EXCEEDED -> Color(0xFFFFDAD6)
-                            else -> Color(0xFFE3F5E4)
-                        }
-                        val remTextColor = when (progress?.status) {
-                            BudgetStatus.EXCEEDED -> Color(0xFF93000A)
-                            else -> Color(0xFF0A4D30)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = remBg
-                        ) {
-                            Text(
-                                text = if (progress != null) {
-                                    "${if (isBn) "বাকি আছে" else strings.remaining}: ${
-                                        CurrencyFormatter.formatPoisha(progress.remainingPoisha, numerals)
-                                    }"
-                                } else {
-                                    if (isBn) "ট্যাপ করে বাজেট সেট করুন" else "Tap to set budget"
-                                },
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                fontWeight = FontWeight.Bold,
-                                color = remTextColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                            )
-                        }
                     }
-
-                    // Thin Translucent Vertical Divider
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight(0.82f)
-                            .background(Color.White.copy(alpha = 0.25f))
+                } else {
+                    Text(
+                        text = if (isBn) "+ সেট করুন" else "+ Set Limit",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = PlusJakartaSansFont,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-
-                    // Right Column: ব্যয় হয়েছে + Spent Amount + Progress Bar & Percentage Pill
-                    Column(
-                        modifier = Modifier.weight(0.95f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = if (isBn) "ব্যয় হয়েছে" else strings.spent,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.86f),
-                            maxLines = 1
-                        )
-                        Text(
-                            text = CurrencyFormatter.formatPoisha(totalMonthExpense, numerals),
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = PlusJakartaSansFont,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            LinearProgressIndicator(
-                                progress = { animatedFraction },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(50)),
-                                color = barColor,
-                                trackColor = Color.White.copy(alpha = 0.22f)
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (progress?.status == BudgetStatus.EXCEEDED) Color(0xFFB91C1C)
-                                else Color(0xFF1F7A3E)
-                            ) {
-                                Text(
-                                    text = "${CurrencyFormatter.toLocalizedDigits((progress?.usagePercent ?: 0).toString(), numerals)}%",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = PlusJakartaSansFont,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
                 }
-
-                // 80% / 100% Warning Strip (Preserved for budget alerts!)
-                if (progress != null && progress.status != BudgetStatus.HEALTHY) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (progress.status == BudgetStatus.EXCEEDED) {
-                            Color(0xFF7F1D1D).copy(alpha = 0.78f)
-                        } else {
-                            WarmGold.copy(alpha = 0.24f)
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (progress.status == BudgetStatus.EXCEEDED) Color(0xFFF87171) else SoftGold
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Warning,
-                                contentDescription = null,
-                                tint = if (progress.status == BudgetStatus.EXCEEDED) Color(0xFFFCA5A5) else SoftGold,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = if (progress.status == BudgetStatus.EXCEEDED) {
-                                    if (isBn) "সতর্কতা: মাসিক ব্যয় ১০০% বাজেট সীমা অতিক্রম করেছে!"
-                                    else "Alert: Monthly spending exceeded 100% of budget!"
-                                } else {
-                                    if (isBn) "সতর্কতা: ৮০%-এর বেশি বাজেট ব্যবহার হয়েছে।"
-                                    else "Warning: Over 80% of monthly budget used."
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
+                Spacer(Modifier.height(2.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = statusContainer
+                ) {
+                    Text(
+                        text = statusLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = statusTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
                 }
+                Text(
+                    text = if (progress != null) {
+                        "${strings.remaining}: ${CurrencyFormatter.formatPoisha(progress.remainingPoisha, numerals)}"
+                    } else {
+                        if (isBn) "ট্যাপ করে বাজেট সেট করুন" else "Tap to set budget"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when {
+                        progress == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                        progress.remainingPoisha < 0L -> finance.expense
+                        else -> finance.income
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -1029,6 +897,7 @@ private fun BudgetStatusBadge(status: BudgetStatus) {
         )
     }
 }
+
 
 @Composable
 private fun BudgetProgressBlock(progress: BudgetProgress) {
