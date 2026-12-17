@@ -2,6 +2,21 @@
 
 All notable changes to **JomaKhoroch (জমাখরচ)** are documented in this file.
 
+## [1.5.9] - UI Redesign Refinements
+
+### Added
+- **Animated Hero Balance:** The dashboard balance counts up smoothly with exact poisha math and follows later changes.
+- **Budget Progress Ring:** A ring around the hero monthly-budget target shows usage at a glance, with a TalkBack description.
+- **Highlighted Remaining Due:** The transaction detail sheet highlights outstanding shop due in its own warning surface.
+
+### Fixed
+- **Daily Net in Transactions:** Day headers now show the signed cash net for the day, colored by sign, instead of an always-green mixed total.
+- **Checklist Accessibility:** Checklist rows expose checkbox state (done/not done) to TalkBack via `toggleable` semantics.
+- **Settled Loans:** Fully repaid loan cards are no longer tappable into the repayment flow.
+- **Notifications:** The Reminders filter no longer includes app-update alerts, and the count pill reflects the filtered list with a proper label.
+- **Audit History:** Localized action/entity labels and Before/After lines, plus a correct empty-history message.
+- **Balance Toggle:** The show/hide balance control is now a full 48dp touch target.
+
 ## [1.5.8] - UI Fixes, Accessibility & Accounting Edge Cases
 
 ### Fixed

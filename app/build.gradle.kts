@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.jomakhoroch.bdxkvq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 18
-    versionName = "1.5.8"
+    versionCode = 19
+    versionName = "1.5.9"
 
     val githubReleaseRepo = (System.getenv("GITHUB_RELEASE_REPO") ?: System.getenv("GITHUB_REPOSITORY") ?: "")
       .trim()
