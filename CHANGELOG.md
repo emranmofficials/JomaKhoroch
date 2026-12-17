@@ -2,6 +2,22 @@
 
 All notable changes to **JomaKhoroch (জমাখরচ)** are documented in this file.
 
+## [1.6.0] - Full UI Redesign
+
+### Added
+- **Clean White Home Balance Card:** The emerald wallet hero is replaced by a clean surface card with centered animated balance, income/expense/net row, and a 48dp show/hide toggle.
+- **Budget Donut Card:** The monthly budget hero is now a white donut card — 116dp progress ring with percentage center, spent/limit line, status chip, and remaining amount, with TalkBack description.
+- **Transaction Summary Card:** Income, expense, and net now share one card; tap a column to filter, with selected tint and comparison notes.
+- **Detail Sheet Hero:** Centered live amount hero with category/type title and contextual subtitle in the edit sheet.
+- **Pay Now Shortcut:** The remaining-due warning surface in shop purchase details gains a one-tap "Pay now" that fills the full paid amount.
+
+### Improved
+- **Density & Touch Polish:** Accounts KPI cards and budget KPI tiles adapt amount size to avoid ellipsis; larger touch targets throughout (48dp minimum).
+- **Diary:** Reminder offset chips scroll horizontally; checklist rows expose proper checkbox semantics.
+- **Settings:** Biometric row toggles from anywhere on the row; localized title.
+- **Localization:** About subtitle, export/backup/restore error fallbacks, audit labels, and notification count now render correctly in both Bangla and English.
+- **Notifications:** Reminders filter excludes app-update alerts; count pill reflects the filtered list.
+
 ## [1.5.9] - UI Redesign Refinements
 
 ### Added
