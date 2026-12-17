@@ -2,6 +2,26 @@
 
 All notable changes to **JomaKhoroch (জমাখরচ)** are documented in this file.
 
+## [1.5.8] - UI Fixes, Accessibility & Accounting Edge Cases
+
+### Fixed
+- **Notification Permission Flow:** Master/loan/update/daily-reminder toggles no longer switch on before the OS permission is actually granted; a denied permission now routes to system notification settings instead of looping.
+- **Auth Session:** Signing out or deleting the account no longer leaves a stale manual user keeping the app inside the session.
+- **Shop Purchase Category:** The purchase sheet now has a category picker — purchases are no longer always booked under "Grocery".
+- **Category Budget Dialog:** Saving without a selected category is blocked instead of silently overwriting the overall monthly budget.
+- **PIN Lock Screen:** Scrollable compact layout keeps the keypad reachable on short screens, landscape, and large font scales; bar icons follow the theme while locked.
+- **Rotation State Loss:** Sheets, dialogs, and form fields across the app now survive rotation and process recreation.
+- **Touch Targets:** Diary, transactions, budgets, shop, settings, auth, and notification actions raised to the 48dp minimum.
+- **TalkBack:** Removed duplicated icon labels, added chart summaries and repayment-progress semantics, and corrected Settings/Back announcements.
+- **Date Picker Day Shift:** Picked dates are converted between UTC picker millis and local days, so the selected day is never off by one.
+- **Backup Feedback:** Create/restore show progress and disable buttons while working (no double-tap exports).
+- **Midnight Rollover:** "Today" filters and badges refresh at midnight while the screen stays open.
+- **Zero-Limit Budget:** A budget with no limit now correctly reports EXCEEDED once anything is spent.
+
+### Improved
+- **Performance:** PIN verification/hashing moved off the main thread; chart animation no longer recomposes the whole card per frame; transaction line items are observed with a remembered flow.
+- **List Safety:** Diary photos/checklist items and shop line items are removed by identity, not by stale index.
+
 ## [1.5.6] - Automatic Update Sync, New Onboarding & Unified Sheets
 
 ### Added
